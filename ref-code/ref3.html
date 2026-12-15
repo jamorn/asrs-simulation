@@ -1,0 +1,1126 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AS/RS High-Bay Warehouse + Double-Mast Stacker Crane</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+    body {
+      font-family: 'Inter', sans-serif;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: #0b0f19;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+  </style>
+</head>
+<body class="text-slate-200 select-none">
+
+  <!-- Control HUD (Default Collapsed) -->
+  <div id="hud" class="absolute top-4 left-4 z-10 bg-slate-900/85 border border-sky-400/30 rounded-2xl p-3.5 backdrop-blur-md max-w-sm shadow-2xl transition-all duration-200">
+    <div class="flex items-center justify-between gap-3">
+      <h1 class="text-sm font-bold text-sky-400">
+        AS/RS Warehouse + Double-Mast Crane
+      </h1>
+      <button id="toggleHud" type="button" class="bg-slate-800 hover:bg-slate-700 active:scale-95 transition text-sky-300 border border-sky-400/20 px-2.5 py-1 rounded-lg text-[11px] font-semibold">
+        กางแผง
+      </button>
+    </div>
+
+    <div id="hudBody" class="hidden mt-3">
+      <div class="flex flex-wrap gap-1.5 mb-3">
+        <span class="bg-slate-800 border border-slate-700 px-2 py-0.5 rounded-md text-[11px] text-slate-300">Twin-Mast (Z-Axis)</span>
+        <span class="bg-slate-800 border border-slate-700 px-2 py-0.5 rounded-md text-[11px] text-slate-300">4-Fork Dual Pallet</span>
+        <span class="bg-slate-800 border border-slate-700 px-2 py-0.5 rounded-md text-[11px] text-slate-300">120mm Rack Clearance</span>
+      </div>
+
+      <!-- Crane Control Section -->
+      <div class="bg-slate-800/70 border border-slate-700/80 rounded-xl p-2.5 mb-3 space-y-2.5">
+        <div class="text-[11px] font-semibold text-amber-400 uppercase tracking-wider">
+          ควบคุมเครน Double-Mast
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">ตำแหน่ง Bay (แกน Z)</label>
+            <select id="baySelect" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white">
+              <option value="0">Bay 1 (หน้าสุด)</option>
+              <option value="1">Bay 2</option>
+              <option value="2">Bay 3</option>
+              <option value="3">Bay 4</option>
+              <option value="4" selected>Bay 5 (กลาง)</option>
+              <option value="5">Bay 6</option>
+              <option value="6">Bay 7</option>
+              <option value="7">Bay 8</option>
+              <option value="8">Bay 9</option>
+              <option value="9">Bay 10 (ท้ายสุด)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">ระดับชั้น Level (แกน Y)</label>
+            <select id="levelSelect" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white">
+              <option value="0" selected>Level 0 (Y = 0.55m)</option>
+              <option value="1">Level 1 (Y = 3.10m)</option>
+              <option value="2">Level 2 (Y = 5.65m)</option>
+              <option value="3">Level 3 (Y = 8.20m)</option>
+              <option value="4">Level 4 (Y = 10.75m)</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <span class="block text-[11px] text-slate-400 mb-1">ยืดงาเข้า Rack (แกน X)</span>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button id="forkLeftBtn" type="button" class="bg-amber-600/80 hover:bg-amber-500 text-white py-1.5 rounded-lg text-[11px] font-semibold transition">
+              ยืดซ้าย (-X)
+            </button>
+            <button id="forkCenterBtn" type="button" class="bg-slate-700 hover:bg-slate-600 text-white py-1.5 rounded-lg text-[11px] font-semibold transition">
+              เก็บงา (0)
+            </button>
+            <button id="forkRightBtn" type="button" class="bg-amber-600/80 hover:bg-amber-500 text-white py-1.5 rounded-lg text-[11px] font-semibold transition">
+              ยืดขวา (+X)
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-1 border-t border-slate-700/60">
+          <span class="text-[11px] text-slate-300">จำลองพาเลท 2 ตันคู่บนงา</span>
+          <button id="toggleLoadBtn" type="button" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 rounded-lg text-[11px] font-semibold transition">
+            เปิด/ปิด พาเลท
+          </button>
+        </div>
+      </div>
+
+      <ul class="text-xs text-slate-300 space-y-1 mb-3 leading-relaxed">
+        <li>• <strong class="text-white">ระยะเคลียร์ในเสาคู่:</strong> 3.50m (ครอบเบย์ 3.12m พอดี)</li>
+        <li>• <strong class="text-white">ระยะห่างแคร่-เสา Rack:</strong> 0.12m (120mm) ซ้าย/ขวา</li>
+        <li>• <strong class="text-white">ควบคุมกล้อง:</strong> ลากซ้ายหมุน / ลากขวาเลื่อน / สกรอลล์ซูม</li>
+      </ul>
+
+      <div class="flex flex-wrap gap-2">
+        <button id="toggleLight" type="button" class="bg-sky-600 hover:bg-sky-500 active:scale-95 transition text-white px-3 py-1.5 rounded-xl text-xs font-semibold shadow-lg shadow-sky-900/40">
+          สลับไฟโซนมืด
+        </button>
+        <button id="toggleAisle2" type="button" class="bg-slate-700 hover:bg-slate-600 active:scale-95 transition text-white px-3 py-1.5 rounded-xl text-xs font-semibold">
+          เพิ่ม/ซ่อน Aisle 2
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3D Viewport Container -->
+  <div id="canvas-container" class="w-screen h-screen"></div>
+
+  <script>
+    /**
+     * คลาสสร้างชั้นวางสินค้า 1 ฝั่ง (RackBank) ขนาด levels x bays
+     */
+    class RackBank {
+      constructor(config = {}) {
+        this.palletWidth = config.palletWidth ?? 1.25;
+        this.palletDepth = config.palletDepth ?? 1.25;
+        this.sideClearance = config.sideClearance ?? 0.14;
+        this.depthClearance = config.depthClearance ?? 0.45;
+
+        this.levels = config.levels ?? 5;
+        this.bays = config.bays ?? 10;
+        this.palletsPerBay = config.palletsPerBay ?? 2;
+
+        const computedSlotWidth = this.palletWidth + this.sideClearance;
+        this.bayWidth = config.bayWidth ?? Number((computedSlotWidth * this.palletsPerBay + 0.34).toFixed(2));
+        this.levelHeight = config.levelHeight ?? 2.55;
+        this.rackDepth = config.rackDepth ?? Number((this.palletDepth + this.depthClearance).toFixed(2));
+        this.mirrorX = config.mirrorX ?? 1;
+
+        this.group = new THREE.Group();
+        this.materials = this.createMaterials();
+        this.geometries = this.createSharedGeometries();
+        this.build();
+      }
+
+      getTotalHeight() {
+        return this.levels * this.levelHeight + 0.8;
+      }
+
+      getTotalLength() {
+        return this.bays * this.bayWidth;
+      }
+
+      createMaterials() {
+        return {
+          upright: new THREE.MeshStandardMaterial({
+            color: 0x1d4ed8,
+            metalness: 0.6,
+            roughness: 0.4
+          }),
+          beam: new THREE.MeshStandardMaterial({
+            color: 0xea580c,
+            metalness: 0.5,
+            roughness: 0.4
+          }),
+          lRail: new THREE.MeshStandardMaterial({
+            color: 0xf59e0b,
+            metalness: 0.65,
+            roughness: 0.35
+          }),
+          bracing: new THREE.MeshStandardMaterial({
+            color: 0x94a3b8,
+            metalness: 0.7,
+            roughness: 0.3
+          })
+        };
+      }
+
+      createSharedGeometries() {
+        const totalHeight = this.getTotalHeight();
+        const postSize = 0.16;
+        const beamHeight = 0.16;
+        const beamThick = 0.10;
+        const spanZ = this.bayWidth - 0.16;
+        const stepY = 1.275;
+        const diagLen = Math.hypot(this.rackDepth, stepY);
+
+        return {
+          post: new THREE.BoxGeometry(postSize, totalHeight, postSize),
+          baseplate: new THREE.BoxGeometry(0.32, 0.05, 0.32),
+          brace: new THREE.BoxGeometry(diagLen, 0.05, 0.05),
+          beam: new THREE.BoxGeometry(beamThick, beamHeight, spanZ)
+        };
+      }
+
+      build() {
+        const totalLength = this.getTotalLength();
+        const totalHeight = this.getTotalHeight();
+        const startZ = -totalLength / 2;
+
+        for (let b = 0; b <= this.bays; b++) {
+          const z = startZ + b * this.bayWidth;
+          const frame = this.createUprightFrame(totalHeight);
+          frame.position.set(0, 0, z);
+          this.group.add(frame);
+        }
+
+        for (let lvl = 0; lvl < this.levels; lvl++) {
+          const y = 0.45 + lvl * this.levelHeight;
+          for (let b = 0; b < this.bays; b++) {
+            const zCenter = startZ + b * this.bayWidth + this.bayWidth / 2;
+            const bayLevel = this.createBayLevel();
+            bayLevel.position.set(0, y, zCenter);
+            this.group.add(bayLevel);
+          }
+        }
+
+        this.group.scale.x = this.mirrorX;
+      }
+
+      createUprightFrame(height) {
+        const frameGroup = new THREE.Group();
+        const frontX = 0;
+        const backX = this.rackDepth;
+
+        const frontPost = new THREE.Mesh(this.geometries.post, this.materials.upright);
+        frontPost.position.set(frontX, height / 2, 0);
+        frontPost.castShadow = true;
+
+        const backPost = new THREE.Mesh(this.geometries.post, this.materials.upright);
+        backPost.position.set(backX, height / 2, 0);
+        backPost.castShadow = true;
+
+        const baseFront = new THREE.Mesh(this.geometries.baseplate, this.materials.bracing);
+        baseFront.position.set(frontX, 0.025, 0);
+        const baseBack = new THREE.Mesh(this.geometries.baseplate, this.materials.bracing);
+        baseBack.position.set(backX, 0.025, 0);
+
+        frameGroup.add(frontPost, backPost, baseFront, baseBack);
+
+        const stepY = 1.275;
+        const diagAngle = Math.atan2(stepY, this.rackDepth);
+        const steps = Math.floor((height - 0.5) / stepY);
+
+        for (let i = 0; i < steps; i++) {
+          const brace = new THREE.Mesh(this.geometries.brace, this.materials.bracing);
+          const dir = i % 2 === 0 ? 1 : -1;
+          brace.position.set(this.rackDepth / 2, 0.4 + i * stepY + stepY / 2, 0);
+          brace.rotation.z = dir * diagAngle;
+          frameGroup.add(brace);
+        }
+
+        return frameGroup;
+      }
+
+      createLShapedRail(length, lipHeight = 0.16, flangeWidth = 0.18, thickness = 0.032) {
+        const railGroup = new THREE.Group();
+
+        const horizGeo = new THREE.BoxGeometry(length, thickness, flangeWidth);
+        const horizMesh = new THREE.Mesh(horizGeo, this.materials.lRail);
+        horizMesh.position.set(length / 2, thickness / 2, 0);
+        horizMesh.castShadow = true;
+        horizMesh.receiveShadow = true;
+        railGroup.add(horizMesh);
+
+        const innerZ = -flangeWidth / 2 + thickness / 2;
+        const flareLength = 0.28;
+        const flareOutZ = innerZ - 0.06;
+
+        const wallShape = new THREE.Shape();
+        wallShape.moveTo(0, flareOutZ - thickness / 2);
+        wallShape.lineTo(flareLength, innerZ - thickness / 2);
+        wallShape.lineTo(length, innerZ - thickness / 2);
+        wallShape.lineTo(length, innerZ + thickness / 2);
+        wallShape.lineTo(flareLength, innerZ + thickness / 2);
+        wallShape.lineTo(0, flareOutZ + thickness / 2);
+        wallShape.closePath();
+
+        const extrudeGeo = new THREE.ExtrudeGeometry(wallShape, {
+          depth: lipHeight - thickness,
+          bevelEnabled: false
+        });
+        extrudeGeo.rotateX(-Math.PI / 2);
+
+        const wallMesh = new THREE.Mesh(extrudeGeo, this.materials.lRail);
+        wallMesh.position.set(0, thickness, 0);
+        wallMesh.castShadow = true;
+        wallMesh.receiveShadow = true;
+        railGroup.add(wallMesh);
+
+        return railGroup;
+      }
+
+      createBayLevel() {
+        const levelGroup = new THREE.Group();
+        const beamHeight = 0.16;
+        const spanZ = this.bayWidth - 0.16;
+
+        const frontBeam = new THREE.Mesh(this.geometries.beam, this.materials.beam);
+        frontBeam.position.set(0, 0, 0);
+        frontBeam.castShadow = true;
+
+        const backBeam = new THREE.Mesh(this.geometries.beam, this.materials.beam);
+        backBeam.position.set(this.rackDepth, 0, 0);
+        backBeam.castShadow = true;
+
+        levelGroup.add(frontBeam, backBeam);
+
+        const slotZ = spanZ / this.palletsPerBay;
+        const railPairSpan = Math.min(this.palletWidth + this.sideClearance, slotZ - 0.28);
+        const flangeW = 0.16;
+        const railThick = 0.032;
+
+        for (let p = 0; p < this.palletsPerBay; p++) {
+          const slotCenterZ = -spanZ / 2 + (p + 0.5) * slotZ;
+
+          const leftLRail = this.createLShapedRail(this.rackDepth, 0.16, flangeW, railThick);
+          leftLRail.scale.z = -1;
+          leftLRail.position.set(0, beamHeight / 2, slotCenterZ - railPairSpan / 2);
+          levelGroup.add(leftLRail);
+
+          const rightLRail = this.createLShapedRail(this.rackDepth, 0.16, flangeW, railThick);
+          rightLRail.position.set(0, beamHeight / 2, slotCenterZ + railPairSpan / 2);
+          levelGroup.add(rightLRail);
+        }
+
+        return levelGroup;
+      }
+    }
+
+    /**
+     * คลาสสร้างชุดรางวิ่งเครนตรงกลางทางเดิน (CenterCraneTrack)
+     */
+    class CenterCraneTrack {
+      constructor(config = {}) {
+        this.length = config.length ?? 34;
+        this.height = config.height ?? 13.55;
+        this.aisleWidth = config.aisleWidth ?? 2.6;
+        this.group = new THREE.Group();
+        this.build();
+      }
+
+      build() {
+        const railMat = new THREE.MeshStandardMaterial({
+          color: 0xe2e8f0,
+          metalness: 0.9,
+          roughness: 0.2
+        });
+        const baseMat = new THREE.MeshStandardMaterial({
+          color: 0x334155,
+          metalness: 0.6,
+          roughness: 0.6
+        });
+        const topBeamMat = new THREE.MeshStandardMaterial({
+          color: 0xfacc15,
+          metalness: 0.4,
+          roughness: 0.5
+        });
+
+        const sleeperCount = Math.floor(this.length / 0.75);
+        const sleeperGeo = new THREE.BoxGeometry(0.75, 0.06, 0.24);
+        for (let i = 0; i < sleeperCount; i++) {
+          const z = -this.length / 2 + i * 0.75 + 0.375;
+          const sleeper = new THREE.Mesh(sleeperGeo, baseMat);
+          sleeper.position.set(0, 0.03, z);
+          this.group.add(sleeper);
+        }
+
+        const floorRailGeo = new THREE.BoxGeometry(0.12, 0.16, this.length);
+        const floorRail = new THREE.Mesh(floorRailGeo, railMat);
+        floorRail.position.set(0, 0.14, 0);
+        this.group.add(floorRail);
+
+        const tieInterval = 6.0;
+        const tieCount = Math.floor(this.length / tieInterval) + 1;
+        const tieGeo = new THREE.BoxGeometry(this.aisleWidth + 0.5, 0.20, 0.20);
+
+        for (let i = 0; i < tieCount; i++) {
+          const z = -this.length / 2 + i * tieInterval;
+          const tieBeam = new THREE.Mesh(tieGeo, topBeamMat);
+          tieBeam.position.set(0, this.height, z);
+          this.group.add(tieBeam);
+        }
+
+        const topGuideGeo = new THREE.BoxGeometry(0.16, 0.20, this.length);
+        const topGuideRail = new THREE.Mesh(topGuideGeo, railMat);
+        topGuideRail.position.set(0, this.height - 0.18, 0);
+        this.group.add(topGuideRail);
+
+        const bufferGeo = new THREE.BoxGeometry(0.5, 0.55, 0.42);
+        const frontBuffer = new THREE.Mesh(bufferGeo, topBeamMat);
+        frontBuffer.position.set(0, 0.3, this.length / 2 - 0.25);
+        const backBuffer = new THREE.Mesh(bufferGeo, topBeamMat);
+        backBuffer.position.set(0, 0.3, -this.length / 2 + 0.25);
+        this.group.add(frontBuffer, backBuffer);
+      }
+    }
+
+    /**
+     * คลาสสร้างเครนเสาคู่ (Double-Mast AS/RS Stacker Crane)
+     * คำนวณสเกลแบบ Inside-Out ให้สอดคล้องกับ RackBank 100%:
+     * - แกน Z: ทิศทางการวิ่งตามราง, เสาคู่ซ้าย-ขวา, และพาเลทคู่ที่ z = -0.74m และ +0.74m
+     * - แกน X: ทิศทางการยืดงาเข้า Rack ซ้าย (-X) และขวา (+X) บนทางเดินกว้าง 2.6m
+     * - แกน Y: ระดับความสูง (0 = พื้น, งาต่ำสุดอยู่ที่ Y = 0.55m ใต้พาเลทชั้นล่าง Y = 0.562m)
+     */
+    class DoubleMastStackerCrane {
+      constructor(config = {}) {
+        // 1. มิติอ้างอิงจาก RackBank
+        this.palletWidth = config.palletWidth ?? 1.25;
+        this.palletDepth = config.palletDepth ?? 1.25;
+        this.sideClearance = config.sideClearance ?? 0.14;
+        this.bayWidth = config.bayWidth ?? 3.12;
+        this.spanZ = this.bayWidth - 0.16; // 2.96m
+        this.aisleWidth = config.aisleWidth ?? 2.6;
+        this.trackHeight = config.trackHeight ?? 13.55;
+        this.levelHeight = config.levelHeight ?? 2.55;
+
+        // 2. การคำนวณแบบ Inside-Out ตามแนวแกน Z
+        this.palletCenterOffsetZ = 0.74; // ศูนย์กลางพาเลทคู่ตรงกับราง L (-0.74m, +0.74m)
+        this.carriageLengthZ = 3.14; // ยาวกว่า spanZ (2.96m) เล็กน้อยเพื่อรองรับ 2 พาเลท
+        this.rollerAssemblySpace = 0.18; // พื้นที่ชุดลูกกลิ้งประคองสีน้ำเงินข้างละ 0.18m
+        this.mastInnerSpanZ = this.carriageLengthZ + this.rollerAssemblySpace * 2; // 3.50m เคลียร์ในระหว่างเสา
+
+        // 3. มิติเสาคู่ (Twin Masts) และชุดล้อ (Bogies)
+        this.mastDepthZ = 0.24; // ความหนาเสาตามแกน Z (รวมหน้ากว้างภายนอก = 3.50 + 0.48 = 3.98m)
+        this.mastWidthX = 0.34; // ความกว้างเสาตามแกน X
+        this.mastHeight = this.trackHeight - 0.32; // เว้นระยะใต้รางบนเล็กน้อย
+        this.bogieHeight = 0.19; // คุมความสูง Bogie ล่างให้ต่ำกว่า Y = 0.20m
+
+        // 4. มิติแคร่ (Carriage) ตามแนวแกน X และระดับต่ำสุด (แกน Y)
+        this.rackClearanceX = 0.12; // เว้นระยะปลอดภัย 120mm (1 ฝ่ามือ) จากเสาหน้าของ Rack ซ้าย/ขวา
+        this.carriageDepthX = this.aisleWidth - this.rackClearanceX * 2; // 2.36m
+        this.carriageBodyHeight = 0.28;
+        this.lowestForkTopY = 0.55; // ผิวบนงาที่จุดต่ำสุด (ใต้ท้องพาเลท Y = 0.562m บนคาน Y = 0.45m)
+
+        // สถานะการเคลื่อนที่ปัจจุบันและเป้าหมาย (สำหรับแอนิเมชัน)
+        this.currentZ = 0;
+        this.targetZ = 0;
+        this.currentForkTopY = this.lowestForkTopY;
+        this.targetForkTopY = this.lowestForkTopY;
+        this.currentForkExtendX = 0;
+        this.targetForkExtendX = 0;
+
+        this.group = new THREE.Group();
+        this.carriageGroup = new THREE.Group();
+        this.telescopicForksGroup = new THREE.Group();
+        this.loadGroup = new THREE.Group();
+
+        this.materials = this.createMaterials();
+        this.build();
+      }
+
+      createMaterials() {
+        return {
+          mastOrange: new THREE.MeshStandardMaterial({
+            color: 0xf97316,
+            metalness: 0.55,
+            roughness: 0.38
+          }),
+          carriageOrange: new THREE.MeshStandardMaterial({
+            color: 0xea580c,
+            metalness: 0.5,
+            roughness: 0.4
+          }),
+          bogieDark: new THREE.MeshStandardMaterial({
+            color: 0x1e293b,
+            metalness: 0.75,
+            roughness: 0.3
+          }),
+          guideBlue: new THREE.MeshStandardMaterial({
+            color: 0x0284c7,
+            metalness: 0.6,
+            roughness: 0.35
+          }),
+          forkSteel: new THREE.MeshStandardMaterial({
+            color: 0xcbd5e1,
+            metalness: 0.85,
+            roughness: 0.25
+          }),
+          safetyYellow: new THREE.MeshStandardMaterial({
+            color: 0xfacc15,
+            metalness: 0.4,
+            roughness: 0.45
+          }),
+          palletWood: new THREE.MeshStandardMaterial({
+            color: 0xb45309,
+            roughness: 0.85,
+            metalness: 0.05
+          }),
+          cargoBox: new THREE.MeshStandardMaterial({
+            color: 0x38bdf8,
+            roughness: 0.4,
+            metalness: 0.2
+          })
+        };
+      }
+
+      build() {
+        this.buildLowerBogie();
+        this.buildTwinMasts();
+        this.buildTopTieBeam();
+        this.buildCarriageAndForks();
+      }
+
+      /**
+       * ชุดล้อวิ่งล่าง (Lower Bogie) ยืดตามแกน Z คร่อมเสาคู่ และคุมความสูง < 0.20m
+       */
+      buildLowerBogie() {
+        const bogieGroup = new THREE.Group();
+        const outerSpanZ = this.mastInnerSpanZ + this.mastDepthZ * 2 + 0.36; // ยื่นรับกันชนหัว-ท้าย
+
+        // คานหลัก Bogie ล่าง (Y อยู่ระหว่าง 0.06m ถึง 0.19m -> ต่ำกว่า 0.20m เสมอ)
+        const beamH = 0.13;
+        const beamY = 0.06 + beamH / 2; // 0.125m (ขอบบนที่ 0.19m)
+        const mainFrame = new THREE.Mesh(
+          new THREE.BoxGeometry(0.46, beamH, outerSpanZ),
+          this.materials.bogieDark
+        );
+        mainFrame.position.set(0, beamY, 0);
+        mainFrame.castShadow = true;
+        bogieGroup.add(mainFrame);
+
+        // ชุดล้อเหล็กวิ่งบนรางพื้น (Center Rail ผิวบนอยู่ที่ Y = 0.22m, รางสูง 0.14m -> ล้อครอบราง)
+        const wheelPositionsZ = [
+          -this.mastInnerSpanZ / 2 - this.mastDepthZ / 2,
+          0,
+          this.mastInnerSpanZ / 2 + this.mastDepthZ / 2
+        ];
+
+        wheelPositionsZ.forEach((wz) => {
+          const wheelHousing = new THREE.Mesh(
+            new THREE.BoxGeometry(0.28, 0.14, 0.36),
+            this.materials.safetyYellow
+          );
+          wheelHousing.position.set(0, 0.12, wz);
+          bogieGroup.add(wheelHousing);
+        });
+
+        // กันชนหน้า-หลังตามแกน Z
+        const bufferGeo = new THREE.BoxGeometry(0.32, 0.12, 0.12);
+        const frontBuffer = new THREE.Mesh(bufferGeo, this.materials.safetyYellow);
+        frontBuffer.position.set(0, 0.13, outerSpanZ / 2 + 0.06);
+        const backBuffer = new THREE.Mesh(bufferGeo, this.materials.safetyYellow);
+        backBuffer.position.set(0, 0.13, -outerSpanZ / 2 - 0.06);
+        bogieGroup.add(frontBuffer, backBuffer);
+
+        this.group.add(bogieGroup);
+      }
+
+      /**
+       * เสาคู่ (Twin Masts) วางตามแนวแกน Z:
+       * - ขอบในเสาซ้ายอยู่ที่ z = -1.75m (-mastInnerSpanZ / 2)
+       * - ขอบในเสาขวาอยู่ที่ z = +1.75m (+mastInnerSpanZ / 2)
+       */
+      buildTwinMasts() {
+        const sides = [-1, 1];
+        const mastBaseY = 0.19; // ตั้งบน Lower Bogie
+        const columnHeight = this.mastHeight - mastBaseY;
+
+        sides.forEach((side) => {
+          const mastSingle = new THREE.Group();
+          const innerFaceZ = side * (this.mastInnerSpanZ / 2);
+          const centerZ = innerFaceZ + side * (this.mastDepthZ / 2);
+
+          // เสาหลัก 2 ต้น (หน้า-หลังตามแกน X) เพื่อทำโครงถัก Truss
+          const chordZ = 0.07;
+          const chordX = 0.07;
+          const xOffsets = [-this.mastWidthX / 2 + chordX / 2, this.mastWidthX / 2 - chordX / 2];
+          const zOffsets = [-this.mastDepthZ / 2 + chordZ / 2, this.mastDepthZ / 2 - chordZ / 2];
+
+          xOffsets.forEach((ox) => {
+            zOffsets.forEach((oz) => {
+              const chord = new THREE.Mesh(
+                new THREE.BoxGeometry(chordX, columnHeight, chordZ),
+                this.materials.mastOrange
+              );
+              chord.position.set(ox, mastBaseY + columnHeight / 2, centerZ + oz);
+              chord.castShadow = true;
+              mastSingle.add(chord);
+            });
+          });
+
+          // รางนำลูกกลิ้งด้านในเสา (หันหน้าเข้าหา Carriage ที่ z = innerFaceZ)
+          const innerTrack = new THREE.Mesh(
+            new THREE.BoxGeometry(0.14, columnHeight, 0.025),
+            this.materials.forkSteel
+          );
+          innerTrack.position.set(0, mastBaseY + columnHeight / 2, innerFaceZ + side * 0.0125);
+          mastSingle.add(innerTrack);
+
+          // โครงถักทแยง (Lacing Braces) เสริมความแข็งแรงเสา
+          const stepY = 1.1;
+          const steps = Math.floor(columnHeight / stepY);
+          const diagLen = Math.hypot(this.mastWidthX - chordX, stepY);
+          const diagAngle = Math.atan2(stepY, this.mastWidthX - chordX);
+
+          for (let i = 0; i < steps; i++) {
+            const dir = i % 2 === 0 ? 1 : -1;
+            const brace = new THREE.Mesh(
+              new THREE.BoxGeometry(diagLen, 0.04, 0.04),
+              this.materials.mastOrange
+            );
+            brace.position.set(0, mastBaseY + i * stepY + stepY / 2, centerZ);
+            brace.rotation.z = dir * diagAngle;
+            mastSingle.add(brace);
+          }
+
+          this.group.add(mastSingle);
+        });
+      }
+
+      /**
+       * คานยึดหัวเสาด้านบน (Top Tie Beam) ยืดตามแกน Z คร่อมทั้ง 2 เสา พร้อมล้อประคองรางบน
+       */
+      buildTopTieBeam() {
+        const outerSpanZ = this.mastInnerSpanZ + this.mastDepthZ * 2 + 0.12;
+        const beamH = 0.22;
+        const topY = this.mastHeight;
+
+        const tieBeam = new THREE.Mesh(
+          new THREE.BoxGeometry(0.42, beamH, outerSpanZ),
+          this.materials.bogieDark
+        );
+        tieBeam.position.set(0, topY, 0);
+        tieBeam.castShadow = true;
+        this.group.add(tieBeam);
+
+        // ชุดล้อประคองรางบน (Top Guide Rollers)
+        [-1.2, 1.2].forEach((gz) => {
+          const guideBox = new THREE.Mesh(
+            new THREE.BoxGeometry(0.32, 0.22, 0.28),
+            this.materials.guideBlue
+          );
+          guideBox.position.set(0, topY + 0.14, gz);
+          this.group.add(guideBox);
+        });
+      }
+
+      /**
+       * ชุดแคร่ยก (Carriage) และงายืดไสลด์ 4 แฉก (2 คู่อิสระ) + พาเลทจำลอง 2 ตัน
+       */
+      buildCarriageAndForks() {
+        // คำนวณความสูงอ้างอิงภายใน carriageGroup (ให้ origin Y ของ carriageGroup = ผิวบนของงา)
+        const forkThickness = 0.055; // ความหนางา 55mm
+        const forkBaseY = -forkThickness / 2; // ผิวบนงาอยู่ที่ local Y = 0
+        const frameTopY = -forkThickness - 0.015; // ใต้ชุดรางงาเล็กน้อย
+        const frameCenterY = frameTopY - this.carriageBodyHeight / 2;
+
+        // 1. โครงหลักแคร่สีส้ม (X = 2.36m, Z = 3.14m)
+        const mainDeck = new THREE.Mesh(
+          new THREE.BoxGeometry(this.carriageDepthX, this.carriageBodyHeight, this.carriageLengthZ),
+          this.materials.carriageOrange
+        );
+        mainDeck.position.set(0, frameCenterY, 0);
+        mainDeck.castShadow = true;
+        mainDeck.receiveShadow = true;
+        this.carriageGroup.add(mainDeck);
+
+        // แถบกันชนเตือนความปลอดภัยรอบแคร่
+        const bumper = new THREE.Mesh(
+          new THREE.BoxGeometry(this.carriageDepthX + 0.02, 0.05, this.carriageLengthZ + 0.02),
+          this.materials.safetyYellow
+        );
+        bumper.position.set(0, frameTopY - this.carriageBodyHeight + 0.04, 0);
+        this.carriageGroup.add(bumper);
+
+        // 2. ชุดประคองและล้อ Guide Rollers สีน้ำเงินทั้ง 2 ฝั่งเสา (พื้นที่ฝั่งละ 0.18m)
+        const rollerBracketSpanZ = this.mastInnerSpanZ - 0.02; // 3.48m เกือบชิดผิวในเสา (3.50m)
+        const bracketZ = (this.carriageLengthZ + rollerBracketSpanZ) / 4;
+        const bracketWidthZ = (rollerBracketSpanZ - this.carriageLengthZ) / 2;
+
+        [-1, 1].forEach((side) => {
+          // โครงยึดล้อประคองสีน้ำเงิน
+          const guideFrame = new THREE.Mesh(
+            new THREE.BoxGeometry(0.44, 0.68, bracketWidthZ),
+            this.materials.guideBlue
+          );
+          guideFrame.position.set(0, frameCenterY + 0.12, side * bracketZ);
+          guideFrame.castShadow = true;
+          this.carriageGroup.add(guideFrame);
+
+          // ล้อลูกกลิ้งบน-ล่างวิ่งในรางเสา
+          [-0.26, 0.34].forEach((ry) => {
+            const roller = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.065, 0.065, 0.12, 16),
+              this.materials.bogieDark
+            );
+            roller.rotation.z = Math.PI / 2;
+            roller.position.set(0, frameCenterY + ry, side * (this.mastInnerSpanZ / 2 - 0.04));
+            this.carriageGroup.add(roller);
+          });
+        });
+
+        // 3. ชุดฐานงาอยู่กับที่ (Fixed Fork Bases) บนแคร่ 2 คู่ ที่ z = -0.74m และ +0.74m
+        const palletCentersZ = [-this.palletCenterOffsetZ, this.palletCenterOffsetZ];
+        const forkPairSpreadZ = 0.68; // ระยะห่างระหว่างงาซ้าย-ขวาในแต่ละคู่ (รองรับพาเลทกว้าง 1.25m)
+        const forkBladeWidthZ = 0.16;
+
+        palletCentersZ.forEach((pz) => {
+          [-1, 1].forEach((bladeSide) => {
+            const fz = pz + bladeSide * (forkPairSpreadZ / 2);
+
+            // รางฐานงาที่ติดกับแคร่
+            const baseGuide = new THREE.Mesh(
+              new THREE.BoxGeometry(this.carriageDepthX - 0.08, 0.04, forkBladeWidthZ + 0.04),
+              this.materials.bogieDark
+            );
+            baseGuide.position.set(0, forkBaseY - 0.025, fz);
+            this.carriageGroup.add(baseGuide);
+
+            // ใบงา Telescopic 4 แฉก (ยืดตามแนวแกน X)
+            const forkBlade = new THREE.Mesh(
+              new THREE.BoxGeometry(this.carriageDepthX - 0.04, forkThickness, forkBladeWidthZ),
+              this.materials.forkSteel
+            );
+            forkBlade.position.set(0, forkBaseY, fz);
+            forkBlade.castShadow = true;
+            this.telescopicForksGroup.add(forkBlade);
+          });
+
+          // 4. พาเลท 2 ตันจำลอง + สินค้าบนงา (วางบนผิวบนงาที่ local Y = 0)
+          const palletUnit = this.createSimulatedPalletLoad();
+          palletUnit.position.set(0, 0, pz);
+          this.loadGroup.add(palletUnit);
+        });
+
+        this.telescopicForksGroup.add(this.loadGroup);
+        this.carriageGroup.add(this.telescopicForksGroup);
+
+        // กำหนดตำแหน่งเริ่มต้นของแคร่ที่จุดต่ำสุด (ผิวบนงาอยู่ที่ Y = 0.55m)
+        this.carriageGroup.position.set(0, this.lowestForkTopY, 0);
+        this.group.add(this.carriageGroup);
+      }
+
+      /**
+       * สร้างพาเลท Heavy-Duty ขนาด 1.25m x 1.25m พร้อมกล่องสินค้า 2 ตัน
+       */
+      createSimulatedPalletLoad() {
+        const unit = new THREE.Group();
+        const palletH = 0.15;
+
+        // พื้นไม้พาเลท (ขาตั้ง 3 แถว + แผ่นพื้นบน)
+        const deck = new THREE.Mesh(
+          new THREE.BoxGeometry(this.palletDepth, 0.04, this.palletWidth),
+          this.materials.palletWood
+        );
+        deck.position.set(0, palletH - 0.02, 0);
+        deck.castShadow = true;
+        unit.add(deck);
+
+        [-0.52, 0, 0.52].forEach((sz) => {
+          const runner = new THREE.Mesh(
+            new THREE.BoxGeometry(this.palletDepth, palletH - 0.04, 0.12),
+            this.materials.palletWood
+          );
+          runner.position.set(0, (palletH - 0.04) / 2, sz);
+          runner.castShadow = true;
+          unit.add(runner);
+        });
+
+        // กล่องสินค้า Heavy-Duty
+        const cargoH = 1.45;
+        const cargo = new THREE.Mesh(
+          new THREE.BoxGeometry(this.palletDepth - 0.08, cargoH, this.palletWidth - 0.08),
+          this.materials.cargoBox
+        );
+        cargo.position.set(0, palletH + cargoH / 2, 0);
+        cargo.castShadow = true;
+        unit.add(cargo);
+
+        return unit;
+      }
+
+      /**
+       * สั่งเคลื่อนที่ไปยัง Bay (แกน Z)
+       */
+      moveToBay(bayIndex, totalBays = 10) {
+        const totalLength = totalBays * this.bayWidth;
+        const startZ = -totalLength / 2;
+        this.targetZ = startZ + bayIndex * this.bayWidth + this.bayWidth / 2;
+      }
+
+      /**
+       * สั่งยกระดับไปยัง Level (แกน Y):
+       * Level 0: คานอยู่ที่ 0.45m, ใต้พาเลทอยู่ที่ 0.562m -> ผิวบนงาจอดที่ 0.55m
+       */
+      moveToLevel(levelIndex) {
+        this.targetForkTopY = this.lowestForkTopY + levelIndex * this.levelHeight;
+      }
+
+      /**
+       * สั่งยืดงาเข้า Rack ซ้าย (-1), เก็บกลาง (0), หรือขวา (+1) ตามแนวแกน X
+       */
+      extendForks(direction) {
+        // ระยะยืดจากกึ่งกลางทางเดินเข้าไปวางกลาง Rack (~2.15m)
+        const strokeX = this.aisleWidth / 2 + 0.85;
+        this.targetForkExtendX = direction * strokeX;
+      }
+
+      /**
+       * อัปเดตการเคลื่อนที่อย่างนุ่มนวลในทุกเฟรม
+       */
+      update(dt = 0.016) {
+        const lerpSpeed = Math.min(1, dt * 4.5);
+
+        this.currentZ += (this.targetZ - this.currentZ) * lerpSpeed;
+        this.group.position.z = this.currentZ;
+
+        this.currentForkTopY += (this.targetForkTopY - this.currentForkTopY) * lerpSpeed;
+        this.carriageGroup.position.y = this.currentForkTopY;
+
+        this.currentForkExtendX += (this.targetForkExtendX - this.currentForkExtendX) * lerpSpeed;
+        this.telescopicForksGroup.position.x = this.currentForkExtendX;
+      }
+    }
+
+    /**
+     * คลาสประกอบ 1 เลนของ AS/RS Aisle (Rack ซ้าย + รางกลาง + Rack ขวา + เครนเสาคู่)
+     */
+    class ASRSAisleUnit {
+      constructor(config = {}) {
+        this.palletWidth = config.palletWidth ?? 1.25;
+        this.palletDepth = config.palletDepth ?? 1.25;
+        this.sideClearance = config.sideClearance ?? 0.14;
+        this.depthClearance = config.depthClearance ?? 0.45;
+
+        this.levels = config.levels ?? 5;
+        this.bays = config.bays ?? 10;
+        this.palletsPerBay = config.palletsPerBay ?? 2;
+
+        const computedSlotWidth = this.palletWidth + this.sideClearance;
+        this.bayWidth = config.bayWidth ?? Number((computedSlotWidth * this.palletsPerBay + 0.34).toFixed(2));
+        this.levelHeight = config.levelHeight ?? 2.55;
+        this.rackDepth = config.rackDepth ?? Number((this.palletDepth + this.depthClearance).toFixed(2));
+        this.aisleWidth = config.aisleWidth ?? 2.6;
+
+        this.group = new THREE.Group();
+        this.crane = null;
+        this.build();
+      }
+
+      build() {
+        const halfAisle = this.aisleWidth / 2;
+
+        const bankConfig = {
+          palletWidth: this.palletWidth,
+          palletDepth: this.palletDepth,
+          sideClearance: this.sideClearance,
+          depthClearance: this.depthClearance,
+          levels: this.levels,
+          bays: this.bays,
+          bayWidth: this.bayWidth,
+          levelHeight: this.levelHeight,
+          rackDepth: this.rackDepth,
+          palletsPerBay: this.palletsPerBay
+        };
+
+        const rightRack = new RackBank({ ...bankConfig, mirrorX: 1 });
+        rightRack.group.position.x = halfAisle;
+        this.group.add(rightRack.group);
+
+        const leftRack = new RackBank({ ...bankConfig, mirrorX: -1 });
+        leftRack.group.position.x = -halfAisle;
+        this.group.add(leftRack.group);
+
+        const totalLength = rightRack.getTotalLength();
+        const totalHeight = rightRack.getTotalHeight();
+
+        const centerTrack = new CenterCraneTrack({
+          length: totalLength + 3.0,
+          height: totalHeight,
+          aisleWidth: this.aisleWidth
+        });
+        this.group.add(centerTrack.group);
+
+        // ติดตั้งเครนเสาคู่ Double-Mast Stacker Crane บนรางกลาง
+        this.crane = new DoubleMastStackerCrane({
+          palletWidth: this.palletWidth,
+          palletDepth: this.palletDepth,
+          sideClearance: this.sideClearance,
+          bayWidth: this.bayWidth,
+          aisleWidth: this.aisleWidth,
+          trackHeight: totalHeight,
+          levelHeight: this.levelHeight
+        });
+        this.crane.moveToBay(4, this.bays);
+        this.crane.moveToLevel(0);
+        this.group.add(this.crane.group);
+      }
+
+      getTotalWidth() {
+        return this.aisleWidth + this.rackDepth * 2;
+      }
+    }
+
+    /**
+     * ระบบควบคุมมุมกล้อง (Orbit / Pan / Zoom)
+     */
+    class SimpleOrbitController {
+      constructor(camera, domElement) {
+        this.camera = camera;
+        this.domElement = domElement;
+        this.target = new THREE.Vector3(0, 5.2, 0);
+        this.spherical = new THREE.Spherical(26, Math.PI / 2.6, 0.65);
+        this.isDragging = false;
+        this.dragMode = 'rotate';
+        this.prevPos = { x: 0, y: 0 };
+
+        this.initEvents();
+        this.updateCamera();
+      }
+
+      initEvents() {
+        this.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        this.domElement.addEventListener('mousedown', (e) => {
+          this.isDragging = true;
+          this.dragMode = e.button === 2 ? 'pan' : 'rotate';
+          this.prevPos = { x: e.clientX, y: e.clientY };
+        });
+
+        window.addEventListener('mouseup', () => {
+          this.isDragging = false;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+          if (!this.isDragging) return;
+          const dx = e.clientX - this.prevPos.x;
+          const dy = e.clientY - this.prevPos.y;
+          this.prevPos = { x: e.clientX, y: e.clientY };
+
+          if (this.dragMode === 'rotate') {
+            this.spherical.theta -= dx * 0.007;
+            this.spherical.phi = Math.max(0.15, Math.min(Math.PI / 2 - 0.02, this.spherical.phi - dy * 0.007));
+          } else {
+            const panSpeed = this.spherical.radius * 0.0012;
+            const forward = new THREE.Vector3();
+            this.camera.getWorldDirection(forward);
+            forward.y = 0;
+            forward.normalize();
+            const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+            this.target.addScaledVector(right, -dx * panSpeed);
+            this.target.y += dy * panSpeed;
+          }
+          this.updateCamera();
+        });
+
+        this.domElement.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          this.spherical.radius = Math.max(4, Math.min(90, this.spherical.radius + e.deltaY * 0.02));
+          this.updateCamera();
+        }, { passive: false });
+
+        this.domElement.addEventListener('touchstart', (e) => {
+          if (e.touches.length === 1) {
+            this.isDragging = true;
+            this.dragMode = 'rotate';
+            this.prevPos = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+          }
+        }, { passive: true });
+
+        this.domElement.addEventListener('touchmove', (e) => {
+          if (!this.isDragging || e.touches.length !== 1) return;
+          const dx = e.touches[0].clientX - this.prevPos.x;
+          const dy = e.touches[0].clientY - this.prevPos.y;
+          this.prevPos = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+          this.spherical.theta -= dx * 0.008;
+          this.spherical.phi = Math.max(0.15, Math.min(Math.PI / 2 - 0.02, this.spherical.phi - dy * 0.008));
+          this.updateCamera();
+        }, { passive: true });
+
+        this.domElement.addEventListener('touchend', () => {
+          this.isDragging = false;
+        });
+      }
+
+      updateCamera() {
+        const offset = new THREE.Vector3().setFromSpherical(this.spherical);
+        this.camera.position.copy(this.target).add(offset);
+        this.camera.lookAt(this.target);
+      }
+    }
+
+    window.onload = function () {
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0b0f19);
+      scene.fog = new THREE.FogExp2(0x0b0f19, 0.012);
+
+      const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 200);
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      container.appendChild(renderer.domElement);
+
+      new SimpleOrbitController(camera, renderer.domElement);
+
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+      scene.add(ambientLight);
+
+      const dirLight = new THREE.DirectionalLight(0xe0f2fe, 1.4);
+      dirLight.position.set(15, 28, 20);
+      dirLight.castShadow = true;
+      scene.add(dirLight);
+
+      const floorGeo = new THREE.PlaneGeometry(90, 90);
+      const floorMat = new THREE.MeshStandardMaterial({
+        color: 0x111827,
+        roughness: 0.85,
+        metalness: 0.1
+      });
+      const floor = new THREE.Mesh(floorGeo, floorMat);
+      floor.rotation.x = -Math.PI / 2;
+      floor.receiveShadow = true;
+      scene.add(floor);
+
+      const gridHelper = new THREE.GridHelper(80, 80, 0x1e293b, 0x172033);
+      gridHelper.position.y = 0.005;
+      scene.add(gridHelper);
+
+      const layoutConfig = {
+        palletWidth: 1.25,
+        palletDepth: 1.25,
+        sideClearance: 0.14,
+        depthClearance: 0.45,
+        levels: 5,
+        bays: 10,
+        palletsPerBay: 2,
+        levelHeight: 2.55,
+        aisleWidth: 2.6
+      };
+
+      const aisle1 = new ASRSAisleUnit(layoutConfig);
+      scene.add(aisle1.group);
+
+      const aisle2 = new ASRSAisleUnit(layoutConfig);
+      aisle2.group.position.x = aisle1.getTotalWidth() + 0.6;
+      aisle2.group.visible = false;
+      scene.add(aisle2.group);
+
+      // HUD Controls
+      const toggleHudBtn = document.getElementById('toggleHud');
+      const hudBody = document.getElementById('hudBody');
+      let isHudCollapsed = true;
+
+      toggleHudBtn.addEventListener('click', () => {
+        isHudCollapsed = !isHudCollapsed;
+        hudBody.classList.toggle('hidden', isHudCollapsed);
+        toggleHudBtn.textContent = isHudCollapsed ? 'กางแผง' : 'พับแผง';
+      });
+
+      // Crane Interactive Controls
+      const baySelect = document.getElementById('baySelect');
+      const levelSelect = document.getElementById('levelSelect');
+
+      baySelect.addEventListener('change', (e) => {
+        const bayIdx = Number(e.target.value);
+        aisle1.crane.moveToBay(bayIdx, layoutConfig.bays);
+        aisle2.crane.moveToBay(bayIdx, layoutConfig.bays);
+      });
+
+      levelSelect.addEventListener('change', (e) => {
+        const lvlIdx = Number(e.target.value);
+        aisle1.crane.moveToLevel(lvlIdx);
+        aisle2.crane.moveToLevel(lvlIdx);
+      });
+
+      document.getElementById('forkLeftBtn').addEventListener('click', () => {
+        aisle1.crane.extendForks(-1);
+        aisle2.crane.extendForks(-1);
+      });
+
+      document.getElementById('forkCenterBtn').addEventListener('click', () => {
+        aisle1.crane.extendForks(0);
+        aisle2.crane.extendForks(0);
+      });
+
+      document.getElementById('forkRightBtn').addEventListener('click', () => {
+        aisle1.crane.extendForks(1);
+        aisle2.crane.extendForks(1);
+      });
+
+      document.getElementById('toggleLoadBtn').addEventListener('click', () => {
+        const nextVis = !aisle1.crane.loadGroup.visible;
+        aisle1.crane.loadGroup.visible = nextVis;
+        aisle2.crane.loadGroup.visible = nextVis;
+      });
+
+      let isLightsOut = false;
+      document.getElementById('toggleLight').addEventListener('click', () => {
+        isLightsOut = !isLightsOut;
+        ambientLight.intensity = isLightsOut ? 0.12 : 0.65;
+        dirLight.intensity = isLightsOut ? 0.15 : 1.4;
+        scene.background.setHex(isLightsOut ? 0x030508 : 0x0b0f19);
+        scene.fog.color.setHex(isLightsOut ? 0x030508 : 0x0b0f19);
+      });
+
+      document.getElementById('toggleAisle2').addEventListener('click', () => {
+        aisle2.group.visible = !aisle2.group.visible;
+      });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = container.clientWidth / container.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(container.clientWidth, container.clientHeight);
+      });
+
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = clock.getDelta();
+        aisle1.crane.update(dt);
+        aisle2.crane.update(dt);
+        renderer.render(scene, camera);
+      }
+
+      animate();
+    };
+  </script>
+</body>
+</html>

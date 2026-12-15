@@ -1,0 +1,2116 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AS/RS High-Bay Warehouse + Smooth Crane + L-Rail View</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/"
+        }
+      }
+    </script>
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap");
+      body {
+        font-family: "Inter", sans-serif;
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        background-color: #e2e8f0;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        outline: none;
+      }
+      .loc-badge {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+        font-size: 10px;
+        line-height: 1;
+        font-weight: 700;
+        padding: 2px 6px;
+        border-radius: 4px;
+        background: rgba(15, 23, 42, 0.88);
+        color: #fde047;
+        border: 1px solid rgba(250, 204, 21, 0.5);
+        white-space: nowrap;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+      }
+    </style>
+  </head>
+  <body class="text-slate-800 select-none">
+    <!-- Control HUD (Default Collapsed) -->
+    <div
+      id="hud"
+      class="absolute top-4 left-4 z-20 bg-white/90 border border-slate-300 rounded-2xl p-3.5 backdrop-blur-md max-w-sm shadow-xl transition-all duration-200"
+    >
+      <div class="flex items-center justify-between gap-3">
+        <h1 class="text-sm font-bold text-slate-900">
+          AS/RS Smooth Crane + L-Rail Only
+        </h1>
+        <button
+          id="toggleHud"
+          type="button"
+          class="bg-slate-900 hover:bg-slate-800 active:scale-95 transition text-sky-300 px-2.5 py-1 rounded-lg text-[11px] font-semibold"
+        >
+          กางแผง
+        </button>
+      </div>
+
+      <div id="hudBody" class="hidden mt-3">
+        <div class="flex flex-wrap gap-1.5 mb-3">
+          <span
+            class="bg-slate-100 border border-slate-300 px-2 py-0.5 rounded-md text-[11px] text-slate-700 font-medium"
+            >Init Product @ Top Rack (L4)</span
+          >
+          <span
+            class="bg-slate-100 border border-slate-300 px-2 py-0.5 rounded-md text-[11px] text-slate-700 font-medium"
+            >Smooth Motion Only</span
+          >
+          <span
+            class="bg-slate-100 border border-slate-300 px-2 py-0.5 rounded-md text-[11px] text-slate-700 font-medium"
+            >L-Rail X-Ray View</span
+          >
+        </div>
+
+        <!-- Cross-Side Far-End Job -->
+        <div
+          class="bg-slate-100 border border-slate-300 rounded-xl p-2.5 mb-3 space-y-2"
+        >
+          <div class="flex items-center justify-between">
+            <span
+              class="text-[11px] font-bold text-slate-800 uppercase tracking-wider"
+            >
+              ย้ายข้ามฝั่งไปสุดทาง
+            </span>
+            <span
+              id="jobStatusBadge"
+              class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-300"
+            >
+              READY (Product @ Top)
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-1.5 text-xs">
+            <div>
+              <label class="block text-[11px] text-slate-600 mb-1"
+                >ต้นทาง (From)</label
+              >
+              <select
+                id="fromSlotSelect"
+                class="w-full bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs text-slate-900"
+              >
+                <option value="0|-1|4" selected>Bay 1 • ซ้าย (L) • L4</option>
+                <option value="9|-1|4">Bay 10 • ซ้าย (L) • L4</option>
+                <option value="0|1|4">Bay 1 • ขวา (R) • L4</option>
+                <option value="9|1|4">Bay 10 • ขวา (R) • L4</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-600 mb-1"
+                >ปลายทางตรงข้าม (To)</label
+              >
+              <select
+                id="toSlotSelect"
+                class="w-full bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs text-slate-900"
+              >
+                <option value="9|1|0" selected>Bay 10 • ขวา (R) • L0</option>
+                <option value="0|1|0">Bay 1 • ขวา (R) • L0</option>
+                <option value="9|-1|0">Bay 10 • ซ้าย (L) • L0</option>
+                <option value="0|-1|0">Bay 1 • ซ้าย (L) • L0</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-1.5">
+            <button
+              id="startCrossMoveBtn"
+              type="button"
+              class="col-span-2 bg-amber-600 hover:bg-amber-500 active:scale-95 transition text-white py-1.5 px-2 rounded-lg text-[11px] font-semibold"
+            >
+              เริ่มย้ายข้ามฝั่งไปสุดทาง
+            </button>
+            <button
+              id="resetTopLoadBtn"
+              type="button"
+              class="bg-slate-700 hover:bg-slate-600 active:scale-95 transition text-white py-1.5 px-2 rounded-lg text-[11px] font-semibold"
+            >
+              รีเซ็ตบนสุด
+            </button>
+          </div>
+        </div>
+
+        <!-- View & Structure Visibility Controls -->
+        <div
+          class="bg-slate-100 border border-slate-300 rounded-xl p-2.5 mb-3 space-y-2"
+        >
+          <div
+            class="text-[11px] font-bold text-slate-800 uppercase tracking-wider"
+          >
+            มุมมองโครงสร้างและตำแหน่ง
+          </div>
+
+          <button
+            id="toggleRackStructureBtn"
+            type="button"
+            class="w-full bg-amber-700 hover:bg-amber-600 active:scale-95 transition text-white py-1.5 px-2.5 rounded-lg text-[11px] font-semibold shadow-sm"
+          >
+            Show/Hide Rack Structure (เหลือเฉพาะเหล็กตัว L)
+          </button>
+
+          <div class="grid grid-cols-2 gap-1.5">
+            <button
+              id="toggleLocBtn"
+              type="button"
+              class="bg-sky-700 hover:bg-sky-600 text-white px-2 py-1.5 rounded-lg text-[11px] font-semibold transition"
+            >
+              Show/Hide Loc
+            </button>
+            <button
+              id="toggleSamplePalletsBtn"
+              type="button"
+              class="bg-indigo-700 hover:bg-indigo-600 text-white px-2 py-1.5 rounded-lg text-[11px] font-semibold transition"
+            >
+              พาเลทตัวอย่าง: ปิด/เปิด
+            </button>
+          </div>
+        </div>
+
+        <!-- Crane Manual Controls -->
+        <div
+          class="bg-slate-100 border border-slate-300 rounded-xl p-2.5 mb-3 space-y-2"
+        >
+          <div
+            class="text-[11px] font-bold text-slate-800 uppercase tracking-wider"
+          >
+            ควบคุมเครนแบบ Manual (Smooth)
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div>
+              <label class="block text-[11px] text-slate-600 mb-1"
+                >ตำแหน่ง Bay (แกน Z)</label
+              >
+              <select
+                id="baySelect"
+                class="w-full bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs text-slate-900"
+              >
+                <option value="0" selected>Bay 1 (สุดฝั่ง -Z)</option>
+                <option value="1">Bay 2</option>
+                <option value="2">Bay 3</option>
+                <option value="3">Bay 4</option>
+                <option value="4">Bay 5 (กลาง)</option>
+                <option value="5">Bay 6</option>
+                <option value="6">Bay 7</option>
+                <option value="7">Bay 8</option>
+                <option value="8">Bay 9</option>
+                <option value="9">Bay 10 (สุดฝั่ง +Z)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-600 mb-1"
+                >ระดับชั้น Level (แกน Y)</label
+              >
+              <select
+                id="levelSelect"
+                class="w-full bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs text-slate-900"
+              >
+                <option value="0">Level 0 (Y = 0.55m)</option>
+                <option value="1">Level 1 (Y = 3.10m)</option>
+                <option value="2">Level 2 (Y = 5.65m)</option>
+                <option value="3">Level 3 (Y = 8.20m)</option>
+                <option value="4" selected>Level 4 (Y = 10.75m)</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <div
+              class="flex items-center justify-between text-[11px] text-slate-600 mb-1"
+            >
+              <span>ยืดงา 4 แฉก (แกน X)</span>
+              <span id="forkRatioLabel" class="text-amber-700 font-bold"
+                >Ratio: 0%</span
+              >
+            </div>
+            <input
+              id="forkRatioSlider"
+              type="range"
+              min="0"
+              max="100"
+              value="0"
+              class="w-full accent-amber-600 mb-1.5 cursor-pointer"
+            />
+            <div class="grid grid-cols-3 gap-1.5">
+              <button
+                id="forkLeftBtn"
+                type="button"
+                class="bg-amber-600 hover:bg-amber-500 text-white py-1.5 rounded-lg text-[11px] font-semibold transition"
+              >
+                ยืดซ้าย (-X)
+              </button>
+              <button
+                id="forkCenterBtn"
+                type="button"
+                class="bg-slate-700 hover:bg-slate-600 text-white py-1.5 rounded-lg text-[11px] font-semibold transition"
+              >
+                เก็บงา (0)
+              </button>
+              <button
+                id="forkRightBtn"
+                type="button"
+                class="bg-amber-600 hover:bg-amber-500 text-white py-1.5 rounded-lg text-[11px] font-semibold transition"
+              >
+                ยืดขวา (+X)
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button
+            id="toggleLight"
+            type="button"
+            class="bg-slate-900 hover:bg-slate-800 active:scale-95 transition text-white px-3 py-1.5 rounded-xl text-xs font-semibold"
+          >
+            สลับโหมดไฟโกดัง
+          </button>
+          <button
+            id="toggleAisle2"
+            type="button"
+            class="bg-slate-700 hover:bg-slate-600 active:scale-95 transition text-white px-3 py-1.5 rounded-xl text-xs font-semibold"
+          >
+            เพิ่ม/ซ่อน Aisle 2
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3D Viewport & Location Labels Layer -->
+    <div id="canvas-container" class="w-screen h-screen relative">
+      <div
+        id="loc-overlay"
+        class="hidden absolute inset-0 pointer-events-none overflow-hidden z-10"
+      ></div>
+    </div>
+
+    <script type="module">
+      import * as THREE from "three";
+      import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+      import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+      /**
+       * Smooth motion helper: เร่งออกตัวนุ่มนวล -> วิ่งสม่ำเสมอ -> ชะลอจอดนิ่มนวล (ไม่พุ่งเร็ว)
+       */
+      function moveTowardsSmooth(
+        current,
+        target,
+        velocityRef,
+        maxSpeed,
+        accel,
+        dt,
+      ) {
+        const diff = target - current;
+        const dist = Math.abs(diff);
+
+        if (dist < 0.0005 && Math.abs(velocityRef.v) < 0.001) {
+          velocityRef.v = 0;
+          return target;
+        }
+
+        const dir = Math.sign(diff);
+        // คำนวณความเร็วสูงสุดที่ยังเบรกทันก่อนถึงจุดหมาย (v^2 = 2 * a * d)
+        const brakingSpeed = Math.sqrt(2 * accel * dist);
+        const desiredSpeed = Math.min(maxSpeed, brakingSpeed);
+        const desiredVel = dir * desiredSpeed;
+
+        const maxDeltaV = accel * dt;
+        if (velocityRef.v < desiredVel) {
+          velocityRef.v = Math.min(desiredVel, velocityRef.v + maxDeltaV);
+        } else if (velocityRef.v > desiredVel) {
+          velocityRef.v = Math.max(desiredVel, velocityRef.v - maxDeltaV);
+        }
+
+        const step = velocityRef.v * dt;
+        if (Math.abs(step) >= dist) {
+          velocityRef.v = 0;
+          return target;
+        }
+        return current + step;
+      }
+
+      export class PolimaxxPallet extends THREE.Group {
+        static sharedResources = null;
+
+        constructor(options = {}) {
+          super();
+
+          this.width = options.width || 1.25;
+          this.depth = options.depth || 1.25;
+          this.height = options.height || 0.15;
+          this.color = options.color || 0x005ce6;
+
+          const key = `${this.width}_${this.depth}_${this.height}`;
+          if (
+            !PolimaxxPallet.sharedResources ||
+            PolimaxxPallet.sharedResources.key !== key
+          ) {
+            PolimaxxPallet.initResources(this.width, this.depth, this.height);
+            PolimaxxPallet.sharedResources.key = key;
+          }
+
+          this.material = new THREE.MeshStandardMaterial({
+            color: this.color,
+            roughness: 0.4,
+            metalness: 0.12,
+            depthWrite: true,
+          });
+
+          this.rubberMaterial = new THREE.MeshStandardMaterial({
+            color: 0x18181b,
+            roughness: 0.9,
+            metalness: 0.05,
+            transparent: false,
+            depthWrite: true,
+          });
+
+          this.buildSymmetrical();
+        }
+
+        static initResources(w, d, h) {
+          const topH = 0.035;
+          const botH = 0.025;
+          const legH = h - topH - botH;
+
+          const grommetRadius = 0.014;
+          const grommetHeight = 0.008;
+
+          PolimaxxPallet.sharedResources = {
+            key: null,
+            dims: { w, d, h, topH, botH, legH, grommetHeight },
+            topDeckGeo: new THREE.BoxGeometry(w, topH, d),
+            longRunnerGeo: new THREE.BoxGeometry(w, botH, 0.235),
+            grommetGeo: new THREE.CylinderGeometry(
+              grommetRadius,
+              grommetRadius,
+              grommetHeight,
+              20,
+            ),
+          };
+        }
+
+        buildSymmetrical() {
+          const { dims, topDeckGeo, longRunnerGeo, grommetGeo } =
+            PolimaxxPallet.sharedResources;
+
+          const plasticGeometries = [];
+          const rubberGeometries = [];
+          const EPS = 0.002;
+
+          const legGeo = new THREE.BoxGeometry(
+            0.145,
+            dims.legH + 2 * EPS,
+            0.235,
+          );
+          const sideRunnerGeo = new THREE.BoxGeometry(
+            0.145,
+            dims.botH - 3 * EPS,
+            dims.d,
+          );
+          const sideRunnerY = (dims.botH - EPS) / 2;
+
+          const pushPart = (geometry, x, y, z, isRubber = false) => {
+            const clone = geometry.clone();
+            clone.translate(x, y, z);
+            (isRubber ? rubberGeometries : plasticGeometries).push(clone);
+          };
+
+          pushPart(topDeckGeo, 0, dims.h - dims.topH / 2, 0);
+
+          const legY = dims.botH + dims.legH / 2;
+          const cornerX = dims.w / 2 - 0.145 / 2;
+          const cornerZ = dims.d / 2 - 0.235 / 2;
+
+          const grommetLift = 0.003;
+          const grommetY = dims.h - dims.grommetHeight / 2 + grommetLift;
+          const grommetX = dims.w / 2 - 0.18;
+          const grommetZ = dims.d / 2 - 0.16;
+
+          const quadrants = [
+            [1, 1],
+            [-1, 1],
+            [1, -1],
+            [-1, -1],
+          ];
+
+          quadrants.forEach(([sx, sz]) => {
+            pushPart(legGeo, cornerX * sx, legY, cornerZ * sz);
+            pushPart(grommetGeo, grommetX * sx, grommetY, grommetZ * sz, true);
+          });
+
+          const runnerY = dims.botH / 2;
+
+          pushPart(legGeo, 0, legY, 0);
+          pushPart(longRunnerGeo, 0, runnerY, 0);
+          pushPart(grommetGeo, 0, grommetY, 0, true);
+
+          [-1, 1].forEach((sx) => {
+            pushPart(legGeo, cornerX * sx, legY, 0);
+            pushPart(sideRunnerGeo, cornerX * sx, sideRunnerY, 0);
+            pushPart(grommetGeo, grommetX * sx, grommetY, 0, true);
+          });
+
+          [-1, 1].forEach((sz) => {
+            pushPart(legGeo, 0, legY, cornerZ * sz);
+            pushPart(longRunnerGeo, 0, runnerY, cornerZ * sz);
+            pushPart(grommetGeo, 0, grommetY, cornerZ * sz, true);
+          });
+
+          legGeo.dispose();
+          sideRunnerGeo.dispose();
+
+          const plasticMerged = mergeGeometries(plasticGeometries, false);
+          const rubberMerged = mergeGeometries(rubberGeometries, false);
+          plasticGeometries.forEach((g) => g.dispose());
+          rubberGeometries.forEach((g) => g.dispose());
+
+          if (plasticMerged) {
+            this.plasticMesh = new THREE.Mesh(plasticMerged, this.material);
+            this.plasticMesh.castShadow = true;
+            this.plasticMesh.receiveShadow = true;
+            this.add(this.plasticMesh);
+          }
+
+          if (rubberMerged) {
+            this.rubberMesh = new THREE.Mesh(rubberMerged, this.rubberMaterial);
+            this.rubberMesh.castShadow = true;
+            this.rubberMesh.receiveShadow = true;
+            this.add(this.rubberMesh);
+          }
+        }
+      }
+
+      /**
+       * คลาสสร้างชั้นวางสินค้า 1 ฝั่ง (RackBank) แยก structureGroup (เสา+คาน) ออกจาก lRailsGroup (เหล็กตัว L)
+       */
+      class RackBank {
+        constructor(config = {}) {
+          this.palletWidth = config.palletWidth ?? 1.25;
+          this.palletDepth = config.palletDepth ?? 1.25;
+          this.sideClearance = config.sideClearance ?? 0.14;
+          this.depthClearance = config.depthClearance ?? 0.45;
+
+          this.levels = config.levels ?? 5;
+          this.bays = config.bays ?? 10;
+          this.palletsPerBay = config.palletsPerBay ?? 2;
+          this.sideLabel = config.sideLabel ?? "R";
+
+          const computedSlotWidth = this.palletWidth + this.sideClearance;
+          this.bayWidth =
+            config.bayWidth ??
+            Number((computedSlotWidth * this.palletsPerBay + 0.34).toFixed(2));
+          this.levelHeight = config.levelHeight ?? 2.55;
+          this.rackDepth =
+            config.rackDepth ??
+            Number((this.palletDepth + this.depthClearance).toFixed(2));
+          this.mirrorX = config.mirrorX ?? 1;
+
+          this.group = new THREE.Group();
+          this.structureGroup = new THREE.Group(); // เสาตั้งสีน้ำเงิน + คานส้ม + เหล็กค้ำ
+          this.lRailsGroup = new THREE.Group(); // เหล็กตัว L (มองเห็นตลอด even when structure hidden)
+          this.samplePalletsGroup = new THREE.Group();
+          this.locEntries = [];
+
+          this.materials = this.createMaterials();
+          this.geometries = this.createSharedGeometries();
+          this.build();
+        }
+
+        getTotalHeight() {
+          return this.levels * this.levelHeight + 0.8;
+        }
+
+        getTotalLength() {
+          return this.bays * this.bayWidth;
+        }
+
+        createMaterials() {
+          return {
+            upright: new THREE.MeshStandardMaterial({
+              color: 0x1d4ed8,
+              metalness: 0.55,
+              roughness: 0.38,
+            }),
+            beam: new THREE.MeshStandardMaterial({
+              color: 0xea580c,
+              metalness: 0.48,
+              roughness: 0.38,
+            }),
+            lRail: new THREE.MeshStandardMaterial({
+              color: 0xf59e0b,
+              metalness: 0.65,
+              roughness: 0.3,
+            }),
+            bracing: new THREE.MeshStandardMaterial({
+              color: 0x64748b,
+              metalness: 0.65,
+              roughness: 0.35,
+            }),
+            cargo: new THREE.MeshStandardMaterial({
+              color: 0x0284c7,
+              roughness: 0.42,
+              metalness: 0.15,
+            }),
+          };
+        }
+
+        createSharedGeometries() {
+          const totalHeight = this.getTotalHeight();
+          const postSize = 0.16;
+          const beamHeight = 0.16;
+          const beamThick = 0.1;
+          const spanZ = this.bayWidth - 0.16;
+          const stepY = 1.275;
+          const diagLen = Math.hypot(this.rackDepth, stepY);
+
+          return {
+            post: new THREE.BoxGeometry(postSize, totalHeight, postSize),
+            baseplate: new THREE.BoxGeometry(0.32, 0.05, 0.32),
+            brace: new THREE.BoxGeometry(diagLen, 0.05, 0.05),
+            beam: new THREE.BoxGeometry(beamThick, beamHeight, spanZ),
+          };
+        }
+
+        build() {
+          const totalLength = this.getTotalLength();
+          const totalHeight = this.getTotalHeight();
+          const startZ = -totalLength / 2;
+
+          for (let b = 0; b <= this.bays; b++) {
+            const z = startZ + b * this.bayWidth;
+            const frame = this.createUprightFrame(totalHeight);
+            frame.position.set(0, 0, z);
+            this.structureGroup.add(frame);
+          }
+
+          const beamHeight = 0.16;
+          const railThick = 0.032;
+          const spanZ = this.bayWidth - 0.16;
+          const slotZ = spanZ / this.palletsPerBay;
+
+          for (let lvl = 0; lvl < this.levels; lvl++) {
+            const y = 0.45 + lvl * this.levelHeight;
+            const palletSeatY = y + beamHeight / 2 + railThick;
+
+            for (let b = 0; b < this.bays; b++) {
+              const zCenter = startZ + b * this.bayWidth + this.bayWidth / 2;
+              this.buildBayLevelParts(y, zCenter);
+
+              for (let p = 0; p < this.palletsPerBay; p++) {
+                const slotOffsetZ = -spanZ / 2 + (p + 0.5) * slotZ;
+                const locCode = `${this.sideLabel}-B${String(b + 1).padStart(2, "0")}-S${p + 1}-L${lvl}`;
+
+                this.locEntries.push({
+                  code: locCode,
+                  localPos: new THREE.Vector3(
+                    this.palletDepth / 2 + 0.12,
+                    palletSeatY + 0.45,
+                    zCenter + slotOffsetZ,
+                  ),
+                });
+
+                if (
+                  (b + lvl + p) % 4 === 0 &&
+                  lvl < 3 &&
+                  !(b === 0 && lvl === 4)
+                ) {
+                  const samplePallet = new PolimaxxPallet({
+                    width: this.palletWidth,
+                    depth: this.palletDepth,
+                    height: 0.15,
+                    color: 0x005ce6,
+                  });
+                  samplePallet.rotation.y = Math.PI / 2;
+                  samplePallet.position.set(
+                    this.palletDepth / 2 + 0.15,
+                    palletSeatY,
+                    zCenter + slotOffsetZ,
+                  );
+
+                  const boxGeo = new THREE.BoxGeometry(
+                    this.palletWidth - 0.12,
+                    1.15,
+                    this.palletDepth - 0.12,
+                  );
+                  const boxMesh = new THREE.Mesh(boxGeo, this.materials.cargo);
+                  boxMesh.position.set(0, 0.15 + 1.15 / 2, 0);
+                  boxMesh.castShadow = true;
+                  samplePallet.add(boxMesh);
+
+                  this.samplePalletsGroup.add(samplePallet);
+                }
+              }
+            }
+          }
+
+          this.group.add(this.structureGroup);
+          this.group.add(this.lRailsGroup);
+          this.group.add(this.samplePalletsGroup);
+          this.group.scale.x = this.mirrorX;
+        }
+
+        createUprightFrame(height) {
+          const frameGroup = new THREE.Group();
+          const frontX = 0;
+          const backX = this.rackDepth;
+
+          const frontPost = new THREE.Mesh(
+            this.geometries.post,
+            this.materials.upright,
+          );
+          frontPost.position.set(frontX, height / 2, 0);
+          frontPost.castShadow = true;
+
+          const backPost = new THREE.Mesh(
+            this.geometries.post,
+            this.materials.upright,
+          );
+          backPost.position.set(backX, height / 2, 0);
+          backPost.castShadow = true;
+
+          const baseFront = new THREE.Mesh(
+            this.geometries.baseplate,
+            this.materials.bracing,
+          );
+          baseFront.position.set(frontX, 0.025, 0);
+          const baseBack = new THREE.Mesh(
+            this.geometries.baseplate,
+            this.materials.bracing,
+          );
+          baseBack.position.set(backX, 0.025, 0);
+
+          frameGroup.add(frontPost, backPost, baseFront, baseBack);
+
+          const stepY = 1.275;
+          const diagAngle = Math.atan2(stepY, this.rackDepth);
+          const steps = Math.floor((height - 0.5) / stepY);
+
+          for (let i = 0; i < steps; i++) {
+            const brace = new THREE.Mesh(
+              this.geometries.brace,
+              this.materials.bracing,
+            );
+            const dir = i % 2 === 0 ? 1 : -1;
+            brace.position.set(
+              this.rackDepth / 2,
+              0.4 + i * stepY + stepY / 2,
+              0,
+            );
+            brace.rotation.z = dir * diagAngle;
+            frameGroup.add(brace);
+          }
+
+          return frameGroup;
+        }
+
+        createLShapedRail(
+          length,
+          lipHeight = 0.16,
+          flangeWidth = 0.18,
+          thickness = 0.032,
+        ) {
+          const railGroup = new THREE.Group();
+
+          const horizGeo = new THREE.BoxGeometry(
+            length,
+            thickness,
+            flangeWidth,
+          );
+          const horizMesh = new THREE.Mesh(horizGeo, this.materials.lRail);
+          horizMesh.position.set(length / 2, thickness / 2, 0);
+          horizMesh.castShadow = true;
+          horizMesh.receiveShadow = true;
+          railGroup.add(horizMesh);
+
+          const innerZ = -flangeWidth / 2 + thickness / 2;
+          const flareLength = 0.28;
+          const flareOutZ = innerZ - 0.06;
+
+          const wallShape = new THREE.Shape();
+          wallShape.moveTo(0, flareOutZ - thickness / 2);
+          wallShape.lineTo(flareLength, innerZ - thickness / 2);
+          wallShape.lineTo(length, innerZ - thickness / 2);
+          wallShape.lineTo(length, innerZ + thickness / 2);
+          wallShape.lineTo(flareLength, innerZ + thickness / 2);
+          wallShape.lineTo(0, flareOutZ + thickness / 2);
+          wallShape.closePath();
+
+          const extrudeGeo = new THREE.ExtrudeGeometry(wallShape, {
+            depth: lipHeight - thickness,
+            bevelEnabled: false,
+          });
+          extrudeGeo.rotateX(-Math.PI / 2);
+
+          const wallMesh = new THREE.Mesh(extrudeGeo, this.materials.lRail);
+          wallMesh.position.set(0, thickness, 0);
+          wallMesh.castShadow = true;
+          wallMesh.receiveShadow = true;
+          railGroup.add(wallMesh);
+
+          return railGroup;
+        }
+
+        buildBayLevelParts(y, zCenter) {
+          const beamHeight = 0.16;
+          const spanZ = this.bayWidth - 0.16;
+
+          const frontBeam = new THREE.Mesh(
+            this.geometries.beam,
+            this.materials.beam,
+          );
+          frontBeam.position.set(0, y, zCenter);
+          frontBeam.castShadow = true;
+
+          const backBeam = new THREE.Mesh(
+            this.geometries.beam,
+            this.materials.beam,
+          );
+          backBeam.position.set(this.rackDepth, y, zCenter);
+          backBeam.castShadow = true;
+
+          this.structureGroup.add(frontBeam, backBeam);
+
+          const slotZ = spanZ / this.palletsPerBay;
+          const railPairSpan = Math.min(
+            this.palletWidth + this.sideClearance,
+            slotZ - 0.28,
+          );
+          const flangeW = 0.16;
+          const railThick = 0.032;
+
+          for (let p = 0; p < this.palletsPerBay; p++) {
+            const slotCenterZ = zCenter - spanZ / 2 + (p + 0.5) * slotZ;
+
+            const leftLRail = this.createLShapedRail(
+              this.rackDepth,
+              0.16,
+              flangeW,
+              railThick,
+            );
+            leftLRail.scale.z = -1;
+            leftLRail.position.set(
+              0,
+              y + beamHeight / 2,
+              slotCenterZ - railPairSpan / 2,
+            );
+            this.lRailsGroup.add(leftLRail);
+
+            const rightLRail = this.createLShapedRail(
+              this.rackDepth,
+              0.16,
+              flangeW,
+              railThick,
+            );
+            rightLRail.position.set(
+              0,
+              y + beamHeight / 2,
+              slotCenterZ + railPairSpan / 2,
+            );
+            this.lRailsGroup.add(rightLRail);
+          }
+        }
+      }
+
+      class FloorTravelTrack {
+        constructor(config = {}) {
+          this.length = config.length ?? 34;
+          this.aisleWidth = config.aisleWidth ?? 2.6;
+          this.group = new THREE.Group();
+          this.build();
+        }
+
+        build() {
+          const railMat = new THREE.MeshStandardMaterial({
+            color: 0x94a3b8,
+            metalness: 0.85,
+            roughness: 0.25,
+          });
+          const baseMat = new THREE.MeshStandardMaterial({
+            color: 0x475569,
+            metalness: 0.5,
+            roughness: 0.55,
+          });
+          const bufferMat = new THREE.MeshStandardMaterial({
+            color: 0xeab308,
+            metalness: 0.4,
+            roughness: 0.45,
+          });
+
+          const sleeperCount = Math.floor(this.length / 0.75);
+          const sleeperGeo = new THREE.BoxGeometry(0.75, 0.04, 0.24);
+          for (let i = 0; i < sleeperCount; i++) {
+            const z = -this.length / 2 + i * 0.75 + 0.375;
+            const sleeper = new THREE.Mesh(sleeperGeo, baseMat);
+            sleeper.position.set(0, 0.02, z);
+            this.group.add(sleeper);
+          }
+
+          const floorRailGeo = new THREE.BoxGeometry(0.12, 0.04, this.length);
+          const floorRail = new THREE.Mesh(floorRailGeo, railMat);
+          floorRail.position.set(0, 0.05, 0);
+          this.group.add(floorRail);
+
+          const bufferGeo = new THREE.BoxGeometry(0.45, 0.35, 0.35);
+          const frontBuffer = new THREE.Mesh(bufferGeo, bufferMat);
+          frontBuffer.position.set(0, 0.175, this.length / 2 - 0.2);
+          const backBuffer = new THREE.Mesh(bufferGeo, bufferMat);
+          backBuffer.position.set(0, 0.175, -this.length / 2 + 0.2);
+          this.group.add(frontBuffer, backBuffer);
+        }
+      }
+
+      class DoubleMastASRSCrane {
+        constructor(config = {}) {
+          this.palletWidth = config.palletWidth ?? 1.25;
+          this.palletDepth = config.palletDepth ?? 1.25;
+          this.sideClearance = config.sideClearance ?? 0.14;
+          this.bayWidth = config.bayWidth ?? 3.12;
+          this.spanZ = config.spanZ ?? this.bayWidth - 0.16;
+          this.aisleWidth = config.aisleWidth ?? 2.6;
+          this.levelHeight = config.levelHeight ?? 2.55;
+          this.levels = config.levels ?? 5;
+          this.bays = config.bays ?? 10;
+          this.rackDepth = config.rackDepth ?? 1.7;
+          this.trackHeight =
+            config.trackHeight ?? this.levels * this.levelHeight + 0.8;
+
+          this.palletCenterOffsetZ = config.palletCenterOffsetZ ?? 0.74;
+          this.carriageLengthZ = config.carriageLengthZ ?? 3.14;
+          this.mastInnerSpanZ = config.mastInnerSpanZ ?? 3.55;
+
+          this.mastRadius = config.mastRadius ?? 0.18;
+          this.mastTopY = config.mastTopY ?? this.trackHeight - 0.45;
+          this.bogieMaxHeight = 0.18;
+
+          this.rackClearanceX = 0.12;
+          this.carriageDepthX = config.carriageDepthX ?? this.aisleWidth - 0.24;
+          this.carriageHeight = config.carriageHeight ?? 0.26;
+          this.forkThickness = config.forkThickness ?? 0.055;
+          this.lowestForkTopY = config.lowestForkTopY ?? 0.55;
+
+          this.currentZ = 0;
+          this.targetZ = 0;
+          this.velZ = { v: 0 };
+
+          this.currentForkTopY = this.lowestForkTopY;
+          this.targetForkTopY = this.lowestForkTopY;
+          this.velY = { v: 0 };
+
+          this.forkDirection = 0;
+          this.forkRatio = 0;
+          this.currentForkExtendX = 0;
+          this.targetForkExtendX = 0;
+          this.velX = { v: 0 };
+
+          // Smooth speed & acceleration parameters (m/s & m/s^2)
+          this.maxSpeedZ = 3.2;
+          this.accelZ = 1.6;
+          this.maxSpeedY = 1.6;
+          this.accelY = 0.9;
+          this.maxSpeedX = 1.1;
+          this.accelX = 0.75;
+
+          this.jobState = "IDLE_DONE";
+          this.pendingTransfer = null;
+          this.onJobDone = config.onJobDone ?? null;
+          this.onPlaceActiveLoad = config.onPlaceActiveLoad ?? null;
+          this.onPickActiveLoad = config.onPickActiveLoad ?? null;
+
+          this.group = new THREE.Group();
+          this.mobileAssemblyGroup = new THREE.Group();
+          this.overheadMonorailGroup = new THREE.Group();
+          this.carriageGroup = new THREE.Group();
+          this.forksGroup = new THREE.Group();
+          this.loadGroup = new THREE.Group();
+          this.chainMeshes = [];
+
+          this.materials = this.createMaterials();
+          this.build();
+        }
+
+        createMaterials() {
+          return {
+            yellowSteel: new THREE.MeshStandardMaterial({
+              color: 0xeab308,
+              metalness: 0.62,
+              roughness: 0.34,
+            }),
+            darkSteel: new THREE.MeshStandardMaterial({
+              color: 0x1e293b,
+              metalness: 0.78,
+              roughness: 0.28,
+            }),
+            railSteel: new THREE.MeshStandardMaterial({
+              color: 0xcbd5e1,
+              metalness: 0.88,
+              roughness: 0.22,
+            }),
+            chainMetal: new THREE.MeshStandardMaterial({
+              color: 0x64748b,
+              metalness: 0.85,
+              roughness: 0.32,
+            }),
+            polyRoller: new THREE.MeshStandardMaterial({
+              color: 0x0284c7,
+              metalness: 0.2,
+              roughness: 0.45,
+            }),
+            bufferRubber: new THREE.MeshStandardMaterial({
+              color: 0x0f172a,
+              metalness: 0.15,
+              roughness: 0.8,
+            }),
+            orangeCarriage: new THREE.MeshStandardMaterial({
+              color: 0xea580c,
+              metalness: 0.5,
+              roughness: 0.4,
+            }),
+            cargoBox: new THREE.MeshStandardMaterial({
+              color: 0x0ea5e9,
+              roughness: 0.38,
+              metalness: 0.18,
+            }),
+          };
+        }
+
+        build() {
+          this.buildLowerBogie();
+          this.buildTwinCircularMastsAndHoists();
+          this.buildTopTieBeamAndRollers();
+          this.buildOverheadMonorailGuide();
+          this.buildOrangeCarriageAndForks();
+
+          this.group.add(this.mobileAssemblyGroup);
+          this.group.add(this.overheadMonorailGroup);
+          this.setElevation(0);
+        }
+
+        buildLowerBogie() {
+          const bogieGroup = new THREE.Group();
+          const outerSpanZ = this.mastInnerSpanZ + this.mastRadius * 4 + 0.36;
+          const baseLift = 0.03;
+          const bodyHeight = Math.min(0.14, this.bogieMaxHeight - baseLift);
+          const bodyCenterY = baseLift + bodyHeight / 2;
+
+          const chassis = new THREE.Mesh(
+            new THREE.BoxGeometry(0.44, bodyHeight, outerSpanZ),
+            this.materials.yellowSteel,
+          );
+          chassis.position.set(0, bodyCenterY, 0);
+          chassis.castShadow = true;
+          chassis.receiveShadow = true;
+          bogieGroup.add(chassis);
+
+          const mastCenterZ = this.mastInnerSpanZ / 2 + this.mastRadius;
+          [-mastCenterZ, 0, mastCenterZ].forEach((wz) => {
+            const wheelBlock = new THREE.Mesh(
+              new THREE.BoxGeometry(0.24, bodyHeight + 0.02, 0.3),
+              this.materials.darkSteel,
+            );
+            wheelBlock.position.set(0, bodyCenterY, wz);
+            bogieGroup.add(wheelBlock);
+          });
+
+          this.mobileAssemblyGroup.add(bogieGroup);
+        }
+
+        buildTwinCircularMastsAndHoists() {
+          const bogieTopY = this.bogieMaxHeight;
+          const columnHeight = this.mastTopY - bogieTopY;
+          const mastCenterOffsetZ = this.mastInnerSpanZ / 2 + this.mastRadius;
+
+          [-1, 1].forEach((side) => {
+            const mastUnit = new THREE.Group();
+            const cz = side * mastCenterOffsetZ;
+            const innerFaceZ = side * (this.mastInnerSpanZ / 2);
+
+            const cylinder = new THREE.Mesh(
+              new THREE.CylinderGeometry(
+                this.mastRadius,
+                this.mastRadius,
+                columnHeight,
+                28,
+              ),
+              this.materials.yellowSteel,
+            );
+            cylinder.position.set(0, bogieTopY + columnHeight / 2, cz);
+            cylinder.castShadow = true;
+            cylinder.receiveShadow = true;
+            mastUnit.add(cylinder);
+
+            [-0.14, 0.14].forEach((rx) => {
+              const vRail = new THREE.Mesh(
+                new THREE.BoxGeometry(0.045, columnHeight, 0.035),
+                this.materials.railSteel,
+              );
+              vRail.position.set(
+                rx,
+                bogieTopY + columnHeight / 2,
+                innerFaceZ + side * 0.0175,
+              );
+              vRail.castShadow = true;
+              mastUnit.add(vRail);
+            });
+
+            const chainZ = innerFaceZ + side * 0.085;
+            const topSprocketY = this.mastTopY - 0.16;
+            const botSprocketY = bogieTopY + 0.18;
+
+            [-0.1, 0.1].forEach((cx) => {
+              [topSprocketY, botSprocketY].forEach((sy) => {
+                const sprocket = new THREE.Mesh(
+                  new THREE.CylinderGeometry(0.065, 0.065, 0.04, 18),
+                  this.materials.darkSteel,
+                );
+                sprocket.rotation.z = Math.PI / 2;
+                sprocket.position.set(cx, sy, chainZ);
+                mastUnit.add(sprocket);
+              });
+
+              const chainSpanH = topSprocketY - botSprocketY;
+              const chainMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(0.025, chainSpanH, 0.03),
+                this.materials.chainMetal,
+              );
+              chainMesh.position.set(cx, botSprocketY + chainSpanH / 2, chainZ);
+              chainMesh.castShadow = true;
+              mastUnit.add(chainMesh);
+              this.chainMeshes.push(chainMesh);
+            });
+
+            this.mobileAssemblyGroup.add(mastUnit);
+          });
+        }
+
+        buildTopTieBeamAndRollers() {
+          const outerSpanZ = this.mastInnerSpanZ + this.mastRadius * 4;
+          const beamH = 0.2;
+          const beamY = this.mastTopY + beamH / 2;
+
+          const tieBeam = new THREE.Mesh(
+            new THREE.BoxGeometry(0.42, beamH, outerSpanZ),
+            this.materials.yellowSteel,
+          );
+          tieBeam.position.set(0, beamY, 0);
+          tieBeam.castShadow = true;
+          this.mobileAssemblyGroup.add(tieBeam);
+
+          const bufferLenZ = 0.12;
+          [-1, 1].forEach((side) => {
+            const buffer = new THREE.Mesh(
+              new THREE.BoxGeometry(0.28, 0.14, bufferLenZ),
+              this.materials.bufferRubber,
+            );
+            buffer.position.set(
+              0,
+              beamY,
+              side * (outerSpanZ / 2 + bufferLenZ / 2),
+            );
+            this.mobileAssemblyGroup.add(buffer);
+          });
+
+          const monorailWebY = this.mastTopY + 0.42;
+          [-1.15, 1.15].forEach((rz) => {
+            const bracket = new THREE.Mesh(
+              new THREE.BoxGeometry(0.48, 0.12, 0.24),
+              this.materials.darkSteel,
+            );
+            bracket.position.set(0, this.mastTopY + beamH + 0.06, rz);
+            this.mobileAssemblyGroup.add(bracket);
+
+            [-1, 1].forEach((xSide) => {
+              const hRoller = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.055, 0.055, 0.045, 20),
+                this.materials.polyRoller,
+              );
+              hRoller.position.set(xSide * 0.055, monorailWebY, rz);
+              hRoller.castShadow = true;
+              this.mobileAssemblyGroup.add(hRoller);
+            });
+          });
+        }
+
+        buildOverheadMonorailGuide() {
+          const railLength = this.bays * this.bayWidth + 3.0;
+          const webY = this.mastTopY + 0.42;
+          const webH = 0.24;
+          const webThick = 0.025;
+          const flangeW = 0.2;
+          const flangeH = 0.025;
+
+          const web = new THREE.Mesh(
+            new THREE.BoxGeometry(webThick, webH, railLength),
+            this.materials.railSteel,
+          );
+          web.position.set(0, webY, 0);
+          web.castShadow = true;
+          this.overheadMonorailGroup.add(web);
+
+          [-1, 1].forEach((fSide) => {
+            const flange = new THREE.Mesh(
+              new THREE.BoxGeometry(flangeW, flangeH, railLength),
+              this.materials.darkSteel,
+            );
+            flange.position.set(0, webY + fSide * (webH / 2 + flangeH / 2), 0);
+            this.overheadMonorailGroup.add(flange);
+          });
+
+          const spanAcrossAisle = this.aisleWidth + this.rackDepth * 2;
+          const crossBeamY = webY + webH / 2 + flangeH + 0.07;
+          const totalLength = this.bays * this.bayWidth;
+          const startZ = -totalLength / 2;
+
+          for (let b = 0; b <= this.bays; b += 2) {
+            const z = startZ + b * this.bayWidth;
+            const crossBeam = new THREE.Mesh(
+              new THREE.BoxGeometry(spanAcrossAisle, 0.14, 0.14),
+              this.materials.yellowSteel,
+            );
+            crossBeam.position.set(0, crossBeamY, z);
+            this.overheadMonorailGroup.add(crossBeam);
+          }
+        }
+
+        buildOrangeCarriageAndForks() {
+          const forkTopLocalY = 0;
+          const forkCenterLocalY = forkTopLocalY - this.forkThickness / 2;
+          const carriageTopLocalY = -this.forkThickness - 0.015;
+          const carriageCenterLocalY =
+            carriageTopLocalY - this.carriageHeight / 2;
+
+          const body = new THREE.Mesh(
+            new THREE.BoxGeometry(
+              this.carriageDepthX,
+              this.carriageHeight,
+              this.carriageLengthZ,
+            ),
+            this.materials.orangeCarriage,
+          );
+          body.position.set(0, carriageCenterLocalY, 0);
+          body.castShadow = true;
+          body.receiveShadow = true;
+          this.carriageGroup.add(body);
+
+          [-1, 1].forEach((zSide) => {
+            [-0.14, 0.14].forEach((rx) => {
+              const roller = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.05, 0.05, 0.06, 16),
+                this.materials.polyRoller,
+              );
+              roller.rotation.z = Math.PI / 2;
+              roller.position.set(
+                rx,
+                carriageCenterLocalY,
+                zSide * (this.mastInnerSpanZ / 2 - 0.025),
+              );
+              this.carriageGroup.add(roller);
+            });
+          });
+
+          const palletCentersZ = [
+            -this.palletCenterOffsetZ,
+            this.palletCenterOffsetZ,
+          ];
+          const forkPairGapZ = 0.68;
+          const forkBladeWidthZ = 0.15;
+          const forkBladeLengthX = Math.min(
+            this.carriageDepthX - 0.1,
+            this.rackDepth - 0.1,
+          );
+
+          palletCentersZ.forEach((pz) => {
+            [-1, 1].forEach((bladeOffsetSign) => {
+              const fz = pz + bladeOffsetSign * (forkPairGapZ / 2);
+
+              const lowerTrack = new THREE.Mesh(
+                new THREE.BoxGeometry(
+                  forkBladeLengthX + 0.14,
+                  0.035,
+                  forkBladeWidthZ + 0.03,
+                ),
+                this.materials.darkSteel,
+              );
+              lowerTrack.position.set(
+                0,
+                forkCenterLocalY - this.forkThickness / 2 - 0.02,
+                fz,
+              );
+              this.carriageGroup.add(lowerTrack);
+
+              const blade = new THREE.Mesh(
+                new THREE.BoxGeometry(
+                  forkBladeLengthX,
+                  this.forkThickness,
+                  forkBladeWidthZ,
+                ),
+                this.materials.darkSteel,
+              );
+              blade.position.set(0, forkCenterLocalY, fz);
+              blade.castShadow = true;
+              blade.receiveShadow = true;
+              this.forksGroup.add(blade);
+            });
+
+            const palletUnit = this.createPolimaxxProductLoad();
+            palletUnit.position.set(0, 0, pz);
+            this.loadGroup.add(palletUnit);
+          });
+
+          // Init เริ่มต้นซ่อนสินค้าบนงาเครน (เพราะวางอยู่บน Rack ชั้นบนสุด)
+          this.loadGroup.visible = false;
+          this.forksGroup.add(this.loadGroup);
+          this.carriageGroup.add(this.forksGroup);
+          this.carriageGroup.position.set(0, this.lowestForkTopY, 0);
+          this.mobileAssemblyGroup.add(this.carriageGroup);
+        }
+
+        createPolimaxxProductLoad() {
+          const unit = new THREE.Group();
+          const palletH = 0.15;
+
+          const pallet = new PolimaxxPallet({
+            width: this.palletWidth,
+            depth: this.palletDepth,
+            height: palletH,
+            color: 0x005ce6,
+          });
+          pallet.rotation.y = Math.PI / 2;
+          unit.add(pallet);
+
+          const cargoH = 1.45;
+          const cargo = new THREE.Mesh(
+            new THREE.BoxGeometry(
+              this.palletDepth - 0.08,
+              cargoH,
+              this.palletWidth - 0.08,
+            ),
+            this.materials.cargoBox,
+          );
+          cargo.position.set(0, palletH + cargoH / 2, 0);
+          cargo.castShadow = true;
+          unit.add(cargo);
+
+          return unit;
+        }
+
+        getBayCenterZ(bayIndex) {
+          const clampedBay = Math.max(
+            0,
+            Math.min(this.bays - 1, Math.floor(bayIndex)),
+          );
+          const totalLength = this.bays * this.bayWidth;
+          const startZ = -totalLength / 2;
+          return startZ + clampedBay * this.bayWidth + this.bayWidth / 2;
+        }
+
+        moveToBay(bayIndex) {
+          this.targetZ = this.getBayCenterZ(bayIndex);
+        }
+
+        setElevation(levelIndex = 0) {
+          const clampedLevel = Math.max(
+            0,
+            Math.min(this.levels - 1, Math.floor(levelIndex)),
+          );
+          this.targetForkTopY =
+            this.lowestForkTopY + clampedLevel * this.levelHeight;
+        }
+
+        extendForks(direction = 0, ratio = 0) {
+          const dir = direction > 0 ? 1 : direction < 0 ? -1 : 0;
+          const clampedRatio = Math.max(0, Math.min(1, ratio));
+          this.forkDirection = dir;
+          this.forkRatio = clampedRatio;
+
+          const halfAisle = this.aisleWidth / 2;
+          const slotCenterFromRackFrontX = this.palletDepth / 2 + 0.15;
+          const maxSafeStrokeX = halfAisle + slotCenterFromRackFrontX;
+          this.targetForkExtendX = dir * clampedRatio * maxSafeStrokeX;
+        }
+
+        startCrossSideFarEndMove(fromSpec, toSpec) {
+          if (this.jobState !== "IDLE_DONE") return false;
+          this.pendingTransfer = { from: fromSpec, to: toSpec };
+          this.loadGroup.visible = false;
+          this.extendForks(0, 0);
+          this.moveToBay(fromSpec.bayIndex);
+          this.setElevation(fromSpec.levelIndex);
+          this.jobState = "TO_SOURCE_ZY";
+          if (this.onJobDone) {
+            this.onJobDone(
+              "PHASE",
+              `1/6 วิ่งไปรับที่ Bay ${fromSpec.bayIndex + 1} L${fromSpec.levelIndex}`,
+            );
+          }
+          return true;
+        }
+
+        update(dt = 0.016) {
+          const safeDt = Math.min(dt, 0.05);
+
+          this.currentZ = moveTowardsSmooth(
+            this.currentZ,
+            this.targetZ,
+            this.velZ,
+            this.maxSpeedZ,
+            this.accelZ,
+            safeDt,
+          );
+          this.mobileAssemblyGroup.position.z = this.currentZ;
+
+          this.currentForkTopY = moveTowardsSmooth(
+            this.currentForkTopY,
+            this.targetForkTopY,
+            this.velY,
+            this.maxSpeedY,
+            this.accelY,
+            safeDt,
+          );
+          this.carriageGroup.position.y = Math.max(
+            this.lowestForkTopY,
+            this.currentForkTopY,
+          );
+
+          this.currentForkExtendX = moveTowardsSmooth(
+            this.currentForkExtendX,
+            this.targetForkExtendX,
+            this.velX,
+            this.maxSpeedX,
+            this.accelX,
+            safeDt,
+          );
+          this.forksGroup.position.x = this.currentForkExtendX;
+
+          if (!this.pendingTransfer || this.jobState === "IDLE_DONE") return;
+
+          const arrived =
+            this.currentZ === this.targetZ &&
+            this.currentForkTopY === this.targetForkTopY &&
+            this.currentForkExtendX === this.targetForkExtendX;
+
+          if (!arrived) return;
+
+          const { from, to } = this.pendingTransfer;
+
+          if (this.jobState === "TO_SOURCE_ZY") {
+            this.extendForks(from.dirX, 1.0);
+            this.jobState = "PICK_EXTEND";
+            if (this.onJobDone) {
+              this.onJobDone(
+                "PHASE",
+                `2/6 ยืดงารับของบน Rack ฝั่ง ${from.dirX < 0 ? "L" : "R"}`,
+              );
+            }
+          } else if (this.jobState === "PICK_EXTEND") {
+            if (this.onPickActiveLoad) this.onPickActiveLoad();
+            this.loadGroup.visible = true;
+            this.extendForks(0, 0);
+            this.jobState = "PICK_RETRACT";
+            if (this.onJobDone) {
+              this.onJobDone("PHASE", "3/6 ดึงสินค้ากลับกลางทางเดิน");
+            }
+          } else if (this.jobState === "PICK_RETRACT") {
+            this.extendForks(0, 0);
+            this.moveToBay(to.bayIndex);
+            this.setElevation(to.levelIndex);
+            this.jobState = "TO_DEST_ZY";
+            if (this.onJobDone) {
+              this.onJobDone(
+                "PHASE",
+                `4/6 วิ่งไป Bay ${to.bayIndex + 1} L${to.levelIndex}`,
+              );
+            }
+          } else if (this.jobState === "TO_DEST_ZY") {
+            this.extendForks(to.dirX, 1.0);
+            this.jobState = "DROP_EXTEND";
+            if (this.onJobDone) {
+              this.onJobDone(
+                "PHASE",
+                `5/6 ยืดงาวางฝั่งตรงข้าม ${to.dirX < 0 ? "L" : "R"}`,
+              );
+            }
+          } else if (this.jobState === "DROP_EXTEND") {
+            this.loadGroup.visible = false;
+            if (this.onPlaceActiveLoad) this.onPlaceActiveLoad(to);
+            this.extendForks(0, 0);
+            this.jobState = "DROP_RETRACT";
+            if (this.onJobDone) {
+              this.onJobDone("PHASE", "6/6 เก็บงากลับกลางทางเดิน");
+            }
+          } else if (this.jobState === "DROP_RETRACT") {
+            this.pendingTransfer = null;
+            this.jobState = "IDLE_DONE";
+            if (this.onJobDone) {
+              this.onJobDone("JOB_DONE", to);
+            }
+          }
+        }
+      }
+
+      class ASRSAisleUnit {
+        constructor(config = {}) {
+          this.palletWidth = config.palletWidth ?? 1.25;
+          this.palletDepth = config.palletDepth ?? 1.25;
+          this.sideClearance = config.sideClearance ?? 0.14;
+          this.depthClearance = config.depthClearance ?? 0.45;
+
+          this.levels = config.levels ?? 5;
+          this.bays = config.bays ?? 10;
+          this.palletsPerBay = config.palletsPerBay ?? 2;
+          this.onJobDone = config.onJobDone ?? null;
+
+          const computedSlotWidth = this.palletWidth + this.sideClearance;
+          this.bayWidth =
+            config.bayWidth ??
+            Number((computedSlotWidth * this.palletsPerBay + 0.34).toFixed(2));
+          this.levelHeight = config.levelHeight ?? 2.55;
+          this.rackDepth =
+            config.rackDepth ??
+            Number((this.palletDepth + this.depthClearance).toFixed(2));
+          this.aisleWidth = config.aisleWidth ?? 2.6;
+
+          this.group = new THREE.Group();
+          this.activeRackPairGroup = new THREE.Group();
+          this.crane = null;
+          this.racks = [];
+          this.build();
+        }
+
+        build() {
+          const halfAisle = this.aisleWidth / 2;
+
+          const bankConfig = {
+            palletWidth: this.palletWidth,
+            palletDepth: this.palletDepth,
+            sideClearance: this.sideClearance,
+            depthClearance: this.depthClearance,
+            levels: this.levels,
+            bays: this.bays,
+            bayWidth: this.bayWidth,
+            levelHeight: this.levelHeight,
+            rackDepth: this.rackDepth,
+            palletsPerBay: this.palletsPerBay,
+          };
+
+          const rightRack = new RackBank({
+            ...bankConfig,
+            mirrorX: 1,
+            sideLabel: "R",
+          });
+          rightRack.group.position.x = halfAisle;
+          this.group.add(rightRack.group);
+
+          const leftRack = new RackBank({
+            ...bankConfig,
+            mirrorX: -1,
+            sideLabel: "L",
+          });
+          leftRack.group.position.x = -halfAisle;
+          this.group.add(leftRack.group);
+
+          this.racks.push(rightRack, leftRack);
+
+          const totalLength = rightRack.getTotalLength();
+          const totalHeight = rightRack.getTotalHeight();
+
+          const floorTrack = new FloorTravelTrack({
+            length: totalLength + 3.0,
+            aisleWidth: this.aisleWidth,
+          });
+          this.group.add(floorTrack.group);
+
+          // สร้าง Product + Pallet คู่ที่วางอยู่บน Rack จริง
+          this.buildActiveRackPair();
+          this.placeActivePairOnRack({ bayIndex: 0, dirX: -1, levelIndex: 4 });
+          this.group.add(this.activeRackPairGroup);
+
+          this.crane = new DoubleMastASRSCrane({
+            palletWidth: this.palletWidth,
+            palletDepth: this.palletDepth,
+            sideClearance: this.sideClearance,
+            bayWidth: this.bayWidth,
+            aisleWidth: this.aisleWidth,
+            levelHeight: this.levelHeight,
+            levels: this.levels,
+            bays: this.bays,
+            rackDepth: this.rackDepth,
+            trackHeight: totalHeight,
+            onJobDone: this.onJobDone,
+            onPickActiveLoad: () => {
+              this.activeRackPairGroup.visible = false;
+            },
+            onPlaceActiveLoad: (toSpec) => {
+              this.placeActivePairOnRack(toSpec);
+              this.activeRackPairGroup.visible = true;
+            },
+          });
+
+          // เริ่มต้นจอดเครนที่ Bay 1 ชั้นล่างรอรับงาน
+          this.crane.moveToBay(0);
+          this.crane.currentZ = this.crane.targetZ;
+          this.crane.mobileAssemblyGroup.position.z = this.crane.currentZ;
+          this.crane.setElevation(0);
+          this.crane.currentForkTopY = this.crane.targetForkTopY;
+          this.crane.carriageGroup.position.y = this.crane.currentForkTopY;
+          this.group.add(this.crane.group);
+        }
+
+        buildActiveRackPair() {
+          const cargoMat = new THREE.MeshStandardMaterial({
+            color: 0x0ea5e9,
+            roughness: 0.38,
+            metalness: 0.18,
+          });
+
+          [-0.74, 0.74].forEach((pz) => {
+            const unit = new THREE.Group();
+            const palletH = 0.15;
+            const pallet = new PolimaxxPallet({
+              width: this.palletWidth,
+              depth: this.palletDepth,
+              height: palletH,
+              color: 0x005ce6,
+            });
+            pallet.rotation.y = Math.PI / 2;
+            unit.add(pallet);
+
+            const cargoH = 1.45;
+            const cargo = new THREE.Mesh(
+              new THREE.BoxGeometry(
+                this.palletDepth - 0.08,
+                cargoH,
+                this.palletWidth - 0.08,
+              ),
+              cargoMat,
+            );
+            cargo.position.set(0, palletH + cargoH / 2, 0);
+            cargo.castShadow = true;
+            unit.add(cargo);
+
+            unit.position.set(0, 0, pz);
+            this.activeRackPairGroup.add(unit);
+          });
+        }
+
+        /**
+         * วาง Product + Pallet คู่ลงบนรางตัว L ของตำแหน่ง Bay / ฝั่ง (dirX) / Level ที่ระบุ
+         */
+        placeActivePairOnRack(slotSpec) {
+          const totalLength = this.bays * this.bayWidth;
+          const startZ = -totalLength / 2;
+          const zCenter =
+            startZ + slotSpec.bayIndex * this.bayWidth + this.bayWidth / 2;
+
+          const beamHeight = 0.16;
+          const railThick = 0.032;
+          const yBeam = 0.45 + slotSpec.levelIndex * this.levelHeight;
+          const palletSeatY = yBeam + beamHeight / 2 + railThick;
+
+          const halfAisle = this.aisleWidth / 2;
+          const slotOffsetFromRackFrontX = this.palletDepth / 2 + 0.15;
+          const worldX = slotSpec.dirX * (halfAisle + slotOffsetFromRackFrontX);
+
+          this.activeRackPairGroup.position.set(worldX, palletSeatY, zCenter);
+          this.activeRackPairGroup.visible = true;
+        }
+
+        getTotalWidth() {
+          return this.aisleWidth + this.rackDepth * 2;
+        }
+
+        setSamplePalletsVisible(visible) {
+          this.racks.forEach((rack) => {
+            rack.samplePalletsGroup.visible = visible;
+          });
+        }
+
+        setRackStructureVisible(visible) {
+          this.racks.forEach((rack) => {
+            rack.structureGroup.visible = visible;
+          });
+        }
+      }
+
+      class SimpleOrbitController {
+        constructor(camera, domElement) {
+          this.camera = camera;
+          this.domElement = domElement;
+          this.target = new THREE.Vector3(0, 4.8, 0);
+          this.spherical = new THREE.Spherical(25, Math.PI / 2.55, 0.58);
+          this.isDragging = false;
+          this.dragMode = "rotate";
+          this.prevPos = { x: 0, y: 0 };
+
+          this.initEvents();
+          this.updateCamera();
+        }
+
+        initEvents() {
+          this.domElement.addEventListener("contextmenu", (e) =>
+            e.preventDefault(),
+          );
+
+          this.domElement.addEventListener("mousedown", (e) => {
+            this.isDragging = true;
+            this.dragMode = e.button === 2 ? "pan" : "rotate";
+            this.prevPos = { x: e.clientX, y: e.clientY };
+          });
+
+          window.addEventListener("mouseup", () => {
+            this.isDragging = false;
+          });
+
+          window.addEventListener("mousemove", (e) => {
+            if (!this.isDragging) return;
+            const dx = e.clientX - this.prevPos.x;
+            const dy = e.clientY - this.prevPos.y;
+            this.prevPos = { x: e.clientX, y: e.clientY };
+
+            if (this.dragMode === "rotate") {
+              this.spherical.theta -= dx * 0.007;
+              this.spherical.phi = Math.max(
+                0.15,
+                Math.min(Math.PI / 2 - 0.02, this.spherical.phi - dy * 0.007),
+              );
+            } else {
+              const panSpeed = this.spherical.radius * 0.0012;
+              const forward = new THREE.Vector3();
+              this.camera.getWorldDirection(forward);
+              forward.y = 0;
+              forward.normalize();
+              const right = new THREE.Vector3()
+                .crossVectors(forward, new THREE.Vector3(0, 1, 0))
+                .normalize();
+              this.target.addScaledVector(right, -dx * panSpeed);
+              this.target.y += dy * panSpeed;
+            }
+            this.updateCamera();
+          });
+
+          this.domElement.addEventListener(
+            "wheel",
+            (e) => {
+              e.preventDefault();
+              this.spherical.radius = Math.max(
+                4,
+                Math.min(110, this.spherical.radius + e.deltaY * 0.02),
+              );
+              this.updateCamera();
+            },
+            { passive: false },
+          );
+
+          this.domElement.addEventListener(
+            "touchstart",
+            (e) => {
+              if (e.touches.length === 1) {
+                this.isDragging = true;
+                this.dragMode = "rotate";
+                this.prevPos = {
+                  x: e.touches[0].clientX,
+                  y: e.touches[0].clientY,
+                };
+              }
+            },
+            { passive: true },
+          );
+
+          this.domElement.addEventListener(
+            "touchmove",
+            (e) => {
+              if (!this.isDragging || e.touches.length !== 1) return;
+              const dx = e.touches[0].clientX - this.prevPos.x;
+              const dy = e.touches[0].clientY - this.prevPos.y;
+              this.prevPos = {
+                x: e.touches[0].clientX,
+                y: e.touches[0].clientY,
+              };
+              this.spherical.theta -= dx * 0.008;
+              this.spherical.phi = Math.max(
+                0.15,
+                Math.min(Math.PI / 2 - 0.02, this.spherical.phi - dy * 0.008),
+              );
+              this.updateCamera();
+            },
+            { passive: true },
+          );
+
+          this.domElement.addEventListener("touchend", () => {
+            this.isDragging = false;
+          });
+        }
+
+        updateCamera() {
+          const offset = new THREE.Vector3().setFromSpherical(this.spherical);
+          this.camera.position.copy(this.target).add(offset);
+          this.camera.lookAt(this.target);
+        }
+      }
+
+      window.onload = function () {
+        const container = document.getElementById("canvas-container");
+        const locOverlay = document.getElementById("loc-overlay");
+        const scene = new THREE.Scene();
+        const brightBgHex = 0xe2e8f0;
+        const darkBgHex = 0x0b0f19;
+
+        scene.background = new THREE.Color(brightBgHex);
+        scene.fog = new THREE.FogExp2(brightBgHex, 0.004);
+
+        const camera = new THREE.PerspectiveCamera(
+          45,
+          container.clientWidth / container.clientHeight,
+          0.1,
+          240,
+        );
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.12;
+        container.appendChild(renderer.domElement);
+
+        const pmremGenerator = new THREE.PMREMGenerator(renderer);
+        const envTexture = pmremGenerator.fromScene(
+          new RoomEnvironment(),
+          0.04,
+        ).texture;
+        scene.environment = envTexture;
+        scene.environmentIntensity = 0.55;
+        pmremGenerator.dispose();
+
+        new SimpleOrbitController(camera, renderer.domElement);
+
+        const ambientLight = new THREE.AmbientLight(0xffffff, 1.05);
+        scene.add(ambientLight);
+
+        const hemiLight = new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 0.85);
+        hemiLight.position.set(0, 30, 0);
+        scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1.75);
+        dirLight.position.set(18, 35, 25);
+        dirLight.castShadow = true;
+        scene.add(dirLight);
+
+        const floorGeo = new THREE.PlaneGeometry(100, 100);
+        const floorMat = new THREE.MeshStandardMaterial({
+          color: 0xcbd5e1,
+          roughness: 0.75,
+          metalness: 0.08,
+        });
+        const floor = new THREE.Mesh(floorGeo, floorMat);
+        floor.rotation.x = -Math.PI / 2;
+        floor.receiveShadow = true;
+        scene.add(floor);
+
+        const gridHelper = new THREE.GridHelper(90, 90, 0x94a3b8, 0xb6c2d1);
+        gridHelper.position.y = 0.005;
+        scene.add(gridHelper);
+
+        const jobStatusBadge = document.getElementById("jobStatusBadge");
+        const fromSlotSelect = document.getElementById("fromSlotSelect");
+        const toSlotSelect = document.getElementById("toSlotSelect");
+        const startCrossMoveBtn = document.getElementById("startCrossMoveBtn");
+        const resetTopLoadBtn = document.getElementById("resetTopLoadBtn");
+        const baySelect = document.getElementById("baySelect");
+        const levelSelect = document.getElementById("levelSelect");
+        const forkRatioSlider = document.getElementById("forkRatioSlider");
+        const forkRatioLabel = document.getElementById("forkRatioLabel");
+
+        const parseSlotValue = (raw) => {
+          const [bayStr, dirStr, lvlStr] = raw.split("|");
+          return {
+            bayIndex: Number(bayStr),
+            dirX: Number(dirStr),
+            levelIndex: Number(lvlStr),
+          };
+        };
+
+        const setBadge = (text, tone) => {
+          jobStatusBadge.textContent = text;
+          if (tone === "done") {
+            jobStatusBadge.className =
+              "text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-300";
+          } else if (tone === "busy") {
+            jobStatusBadge.className =
+              "text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-300";
+          } else {
+            jobStatusBadge.className =
+              "text-[11px] font-bold px-2 py-0.5 rounded-md bg-sky-100 text-sky-800 border border-sky-300";
+          }
+        };
+
+        const handleCraneJobEvent = (eventType, detail) => {
+          if (eventType === "PHASE") {
+            startCrossMoveBtn.disabled = true;
+            startCrossMoveBtn.classList.add("opacity-50", "cursor-not-allowed");
+            setBadge(detail, "busy");
+          } else if (eventType === "JOB_DONE") {
+            startCrossMoveBtn.disabled = false;
+            startCrossMoveBtn.classList.remove(
+              "opacity-50",
+              "cursor-not-allowed",
+            );
+            baySelect.value = String(detail.bayIndex);
+            levelSelect.value = String(detail.levelIndex);
+            forkRatioSlider.value = "0";
+            forkRatioLabel.textContent = "Ratio: 0%";
+            setBadge(
+              `JOB DONE (Bay ${detail.bayIndex + 1} ${detail.dirX < 0 ? "L" : "R"} L${detail.levelIndex})`,
+              "done",
+            );
+          }
+        };
+
+        const layoutConfig = {
+          palletWidth: 1.25,
+          palletDepth: 1.25,
+          sideClearance: 0.14,
+          depthClearance: 0.45,
+          levels: 5,
+          bays: 10,
+          palletsPerBay: 2,
+          levelHeight: 2.55,
+          aisleWidth: 2.6,
+          onJobDone: handleCraneJobEvent,
+        };
+
+        const aisle1 = new ASRSAisleUnit(layoutConfig);
+        scene.add(aisle1.group);
+
+        const aisle2 = new ASRSAisleUnit({ ...layoutConfig, onJobDone: null });
+        aisle2.group.position.x = aisle1.getTotalWidth() + 0.6;
+        aisle2.group.visible = false;
+        scene.add(aisle2.group);
+
+        const trackedLocs = [];
+        const registerLocsFromAisle = (aisleUnit, aislePrefix) => {
+          aisleUnit.racks.forEach((rack) => {
+            rack.locEntries.forEach((entry) => {
+              const el = document.createElement("div");
+              el.className = "loc-badge";
+              el.textContent = `${aislePrefix}-${entry.code}`;
+              locOverlay.appendChild(el);
+              trackedLocs.push({
+                el,
+                localPos: entry.localPos.clone(),
+                rackGroup: rack.group,
+                aisleUnit,
+              });
+            });
+          });
+        };
+        registerLocsFromAisle(aisle1, "A1");
+        registerLocsFromAisle(aisle2, "A2");
+
+        let showLocLabels = false;
+        const toggleLocBtn = document.getElementById("toggleLocBtn");
+        toggleLocBtn.addEventListener("click", () => {
+          showLocLabels = !showLocLabels;
+          locOverlay.classList.toggle("hidden", !showLocLabels);
+        });
+
+        const updateLocLabels = () => {
+          if (!showLocLabels) return;
+          const w = container.clientWidth;
+          const h = container.clientHeight;
+          const camDir = new THREE.Vector3();
+          camera.getWorldDirection(camDir);
+
+          for (let i = 0; i < trackedLocs.length; i++) {
+            const item = trackedLocs[i];
+            if (!item.aisleUnit.group.visible) {
+              item.el.style.display = "none";
+              continue;
+            }
+
+            const worldPos = item.localPos
+              .clone()
+              .applyMatrix4(item.rackGroup.matrixWorld);
+            const toPoint = worldPos.clone().sub(camera.position);
+
+            if (toPoint.dot(camDir) <= 0 || toPoint.length() > 36) {
+              item.el.style.display = "none";
+              continue;
+            }
+
+            const proj = worldPos.project(camera);
+            const sx = (proj.x * 0.5 + 0.5) * w;
+            const sy = (-proj.y * 0.5 + 0.5) * h;
+
+            if (sx < -60 || sx > w + 60 || sy < -30 || sy > h + 30) {
+              item.el.style.display = "none";
+            } else {
+              item.el.style.display = "block";
+              item.el.style.left = `${sx.toFixed(1)}px`;
+              item.el.style.top = `${sy.toFixed(1)}px`;
+            }
+          }
+        };
+
+        const toggleHudBtn = document.getElementById("toggleHud");
+        const hudBody = document.getElementById("hudBody");
+        let isHudCollapsed = true;
+
+        toggleHudBtn.addEventListener("click", () => {
+          isHudCollapsed = !isHudCollapsed;
+          hudBody.classList.toggle("hidden", isHudCollapsed);
+          toggleHudBtn.textContent = isHudCollapsed ? "กางแผง" : "พับแผง";
+        });
+
+        startCrossMoveBtn.addEventListener("click", () => {
+          const fromSpec = parseSlotValue(fromSlotSelect.value);
+          const toSpec = parseSlotValue(toSlotSelect.value);
+          aisle1.placeActivePairOnRack(fromSpec);
+          aisle1.crane.startCrossSideFarEndMove(fromSpec, toSpec);
+          if (aisle2.group.visible) {
+            aisle2.placeActivePairOnRack(fromSpec);
+            aisle2.crane.startCrossSideFarEndMove(fromSpec, toSpec);
+          }
+        });
+
+        resetTopLoadBtn.addEventListener("click", () => {
+          if (aisle1.crane.jobState !== "IDLE_DONE") return;
+          const fromSpec = parseSlotValue(fromSlotSelect.value);
+          aisle1.crane.loadGroup.visible = false;
+          aisle1.placeActivePairOnRack(fromSpec);
+          if (aisle2.group.visible) {
+            aisle2.crane.loadGroup.visible = false;
+            aisle2.placeActivePairOnRack(fromSpec);
+          }
+          setBadge("READY (Product @ Top)", "done");
+        });
+
+        let isRackStructureVisible = true;
+        document
+          .getElementById("toggleRackStructureBtn")
+          .addEventListener("click", () => {
+            isRackStructureVisible = !isRackStructureVisible;
+            aisle1.setRackStructureVisible(isRackStructureVisible);
+            aisle2.setRackStructureVisible(isRackStructureVisible);
+          });
+
+        let activeForkDir = 0;
+
+        const applyForkExtension = () => {
+          const ratio = Number(forkRatioSlider.value) / 100;
+          forkRatioLabel.textContent = `Ratio: ${Math.round(ratio * 100)}%`;
+          if (activeForkDir !== 0 && ratio > 0) {
+            const bayIdx = Number(baySelect.value);
+            aisle1.crane.moveToBay(bayIdx);
+            aisle2.crane.moveToBay(bayIdx);
+          }
+          aisle1.crane.extendForks(activeForkDir, ratio);
+          aisle2.crane.extendForks(activeForkDir, ratio);
+        };
+
+        baySelect.addEventListener("change", (e) => {
+          const bayIdx = Number(e.target.value);
+          aisle1.crane.moveToBay(bayIdx);
+          aisle2.crane.moveToBay(bayIdx);
+        });
+
+        levelSelect.addEventListener("change", (e) => {
+          const lvlIdx = Number(e.target.value);
+          aisle1.crane.setElevation(lvlIdx);
+          aisle2.crane.setElevation(lvlIdx);
+        });
+
+        forkRatioSlider.addEventListener("input", () => {
+          if (activeForkDir === 0) activeForkDir = 1;
+          applyForkExtension();
+        });
+
+        document.getElementById("forkLeftBtn").addEventListener("click", () => {
+          activeForkDir = -1;
+          if (Number(forkRatioSlider.value) === 0)
+            forkRatioSlider.value = "100";
+          applyForkExtension();
+        });
+
+        document
+          .getElementById("forkCenterBtn")
+          .addEventListener("click", () => {
+            activeForkDir = 0;
+            forkRatioSlider.value = "0";
+            applyForkExtension();
+          });
+
+        document
+          .getElementById("forkRightBtn")
+          .addEventListener("click", () => {
+            activeForkDir = 1;
+            if (Number(forkRatioSlider.value) === 0)
+              forkRatioSlider.value = "100";
+            applyForkExtension();
+          });
+
+        let samplePalletsVisible = true;
+        document
+          .getElementById("toggleSamplePalletsBtn")
+          .addEventListener("click", () => {
+            samplePalletsVisible = !samplePalletsVisible;
+            aisle1.setSamplePalletsVisible(samplePalletsVisible);
+            aisle2.setSamplePalletsVisible(samplePalletsVisible);
+          });
+
+        let isDarkMode = false;
+        document.getElementById("toggleLight").addEventListener("click", () => {
+          isDarkMode = !isDarkMode;
+          ambientLight.intensity = isDarkMode ? 0.18 : 1.05;
+          hemiLight.intensity = isDarkMode ? 0.15 : 0.85;
+          dirLight.intensity = isDarkMode ? 0.35 : 1.75;
+          scene.environmentIntensity = isDarkMode ? 0.1 : 0.55;
+          const hex = isDarkMode ? darkBgHex : brightBgHex;
+          scene.background.setHex(hex);
+          scene.fog.color.setHex(hex);
+          scene.fog.density = isDarkMode ? 0.011 : 0.004;
+        });
+
+        document
+          .getElementById("toggleAisle2")
+          .addEventListener("click", () => {
+            aisle2.group.visible = !aisle2.group.visible;
+          });
+
+        window.addEventListener("resize", () => {
+          camera.aspect = container.clientWidth / container.clientHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(container.clientWidth, container.clientHeight);
+        });
+
+        const clock = new THREE.Clock();
+        function animate() {
+          requestAnimationFrame(animate);
+          const dt = clock.getDelta();
+          aisle1.crane.update(dt);
+          aisle2.crane.update(dt);
+          scene.updateMatrixWorld();
+          updateLocLabels();
+          renderer.render(scene, camera);
+        }
+
+        animate();
+      };
+    </script>
+  </body>
+</html>

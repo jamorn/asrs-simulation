@@ -1,0 +1,50 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/sdks
+!.yarn/versions
+
+# Build output & Vite cache
+dist/
+dist-ssr/
+.vite/
+*.local
+
+# TypeScript & test/coverage caches
+*.tsbuildinfo
+coverage/
+*.lcov
+.nyc_output/
+.eslintcache
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.sw?
+
+# Local scratch / diagnostics (not part of the app)
+tsc-errors.txt
+*.tmp
+*.bak
