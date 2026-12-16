@@ -113,7 +113,8 @@ export class TelemetryHudOverlay implements IRenderable {
   private readonly onFitScreen?: () => void;
 
   private rackStructureVisible = true;
-  private isCameraFollowing = false;
+  /** default = ON ให้ตรงกับ AsrsSceneRenderer (camera follow เปิดไว้ตั้งแต่เริ่ม) */
+  private isCameraFollowing = true;
   private rackToggleBtn: HTMLButtonElement | null = null;
   private cameraFollowBtn: HTMLButtonElement | null = null;
   private fitScreenBtn: HTMLButtonElement | null = null;
@@ -472,7 +473,7 @@ export class TelemetryHudOverlay implements IRenderable {
     rackBtn.title = "Show/Hide Rack Structure (remaining L-rails only)";
     this.rackToggleBtn = rackBtn;
 
-    const followBtn = this.makeButton("Follow OFF", "#0891b2", () => {
+    const followBtn = this.makeButton("Follow ON", "#0891b2", () => {
       this.isCameraFollowing = !this.isCameraFollowing;
       this.onToggleCameraFollow?.(this.isCameraFollowing);
       followBtn.textContent = this.isCameraFollowing
@@ -491,7 +492,6 @@ export class TelemetryHudOverlay implements IRenderable {
     fitBtn.title = "Fit the whole scene in the view";
     this.fitScreenBtn = fitBtn;
 
-    followBtn.textContent = "Follow OFF";
     row.append(rackBtn, followBtn, fitBtn);
     return row;
   }

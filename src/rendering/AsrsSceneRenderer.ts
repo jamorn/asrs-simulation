@@ -82,14 +82,16 @@ export class AsrsSceneRenderer implements IRenderable {
   private envTexture: THREE.Texture | null = null;
 
   // ---- Camera follow / fit ----
-  private cameraFollowEnabled = false;
-  /** จุดโฟกัสของ follow (ตำแหน่ง carriage ปัจจุบัน — ปรับตาม travel/hoist) */
+
+  /** default = เปิด camera follow (โฟกัสเสาสีเหลืองของเครน) — ปิดได้ด้วยปุ่ม Follow */
+  private cameraFollowEnabled = true;
+  /** จุดโฟกัสของ follow = เสาสีเหลืองของเครน (กึ่งกลางเสาคู่) ที่ระดับ carriage */
   private readonly followTarget = new THREE.Vector3();
   /**
-   * offset ระยะใกล้ๆ จากจุดโฟกัส (close-up) — เงยเล็กน้อย เฉียงข้าม aisle
-   * ระยะ ~8-11m ทำให้เห็นงา 4 แฉก + พาเลทใน slot ชัดเจน
+   * offset ของกล้องเมื่อโฟกัสที่เสาสีเหลือง (close-up) — เฉียงข้าม aisle
+   * ระยะ ~8m เพื่อให้เห็นเสาคู่ + แคร่ + งาทั้ง 4 แฉก ชัดเจนในกรอบเดียว
    */
-  private readonly followOffset = new THREE.Vector3(5.6, 3.4, 7.2);
+  private readonly followOffset = new THREE.Vector3(4.6, 2.2, 6.4);
   /** กำลัง ease (0..1) ต่อเฟรม */
   private readonly followEase = 0.12;
 
@@ -609,8 +611,10 @@ export class AsrsSceneRenderer implements IRenderable {
 
     if (this.cameraFollowEnabled) {
       this.updateFollowTarget();
-      // ease กล้องเข้าไปจ้องใกล้ๆ (close-up) เครนที่กำลังทำงาน → ตาใกล้ + มอง점เลื่อนตาม carriage
+      // ease กล้องไปจ้อง "เสาสีเหลือง" ของเครน (close-up) — ตาม carriage ขึ้นไปถึง L5
       const desiredPos = this.followTarget.clone().add(this.followOffset);
+      // กันไม่ให้กล้องต่ำกว่าพื้นเมื่อ carriage อยู่ชั้นล่างสุด
+      desiredPos.y = Math.max(1.2, desiredPos.y);
       this.camera.position.lerp(desiredPos, this.followEase);
       this.controls.target.lerp(this.followTarget, this.followEase);
       this.camera.lookAt(this.controls.target);
@@ -757,22 +761,16 @@ export class AsrsSceneRenderer implements IRenderable {
   }
 
   private updateFollowTarget(): void {
-    // จุดโฟกัส = จุดทำงานของเครน (carriage/งา) — ขยับตาม travel(Z) + hoist(Y)
-    // มี fork ยื่นออกไปทาง X ด้วย → โฟกัสกลางระหว่างแขนกับงา
+    // จุดโฟกัส = "เสาสีเหลืองของเครน" (กึ่งกลางเสาคู่) ที่ระดับ carriage
+    //   X = 0 (แนวกลางเสาคู่ ไม่เลื่อนตามงาที่ยื่นออกไป)
+    //   Y = ระดับ carriage (hoist) → ขยับตามขึ้นไป L5
+    //   Z = travel (ตำแหน่งตามทางเดินของเครน)
     const travelZ = this.crane.bogie.getPosition();
     const hoistY = Math.max(
       this.lowestForkTopY,
       this.crane.carriage.getPosition(),
     );
-    const arm1 = this.crane.forks.getArmBySlot(1);
-    const arm2 = this.crane.forks.getArmBySlot(2);
-    const signedExt =
-      Math.abs(arm1.signedExtensionMeters) >=
-      Math.abs(arm2.signedExtensionMeters)
-        ? arm1.signedExtensionMeters
-        : arm2.signedExtensionMeters;
-    const focusX = signedExt * 0.5;
-    this.followTarget.set(focusX, hoistY + 0.4, travelZ);
+    this.followTarget.set(0, hoistY + 0.35, travelZ);
   }
 
   private buildRackStructure(): void {
